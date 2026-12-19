@@ -436,8 +436,16 @@ body.cookie-open { overflow: hidden; }
     </div>
     <div class="cookie-stat-card"><div class="cookie-daily">
       <div class="cookie-character-icon" id="cookieCharacterIcon">🍪</div>
-      <div><small>Today's character</small><strong id="cookieCharacterName">Loading...</strong><div class="cookie-muted" id="cookieProduction">Loading production...</div></div>
+      <div><small>Today's featured character</small><strong id="cookieCharacterName">Loading...</strong><div class="cookie-muted" id="cookieProduction">Loading production...</div></div>
     </div></div>
+    <section class="cookie-section">
+      <h3 style="margin:0 0 8px;">Daily character shop 🛍️</h3>
+      <div class="cookie-upgrade-row">
+        <div><div class="cookie-upgrade-name" id="cookieShopName">Loading...</div><div class="cookie-upgrade-detail" id="cookieShopDetail">Buy this character to earn cookies on its featured day.</div></div>
+        <button id="cookieBuyCharacter" type="button">Loading...</button>
+      </div>
+      <p class="cookie-muted" id="cookieShopOwned" style="line-height:1.5;margin:10px 0 0;">Your collection carries over through the week. Duplicates are 25% off the first-copy price.</p>
+    </section>
     <div class="cookie-game-main">
       <section class="cookie-section">
         <div class="cookie-balance" id="cookieBalance">0</div><div class="cookie-balance-label">cookies available</div>
@@ -483,13 +491,13 @@ let cookiePendingClicks = 0;
 let cookieClickProcessing = false;
 
 const COOKIE_CHARACTERS = {
-  cursor: { name: "Cursor", icon: "🖱️", rate: 1 },
-  grandma: { name: "Grandma", icon: "👵", rate: 1.25 },
-  farm: { name: "Farm", icon: "🌾", rate: 2 },
-  mine: { name: "Mine", icon: "⛏️", rate: 3 },
-  factory: { name: "Factory", icon: "🏭", rate: 4 },
-  bank: { name: "Bank", icon: "🏦", rate: 5 },
-  temple: { name: "Temple", icon: "🏛️", rate: 7 }
+  cursor: { name: "Cursor", icon: "🖱️", rate: 1, price: 25 },
+  grandma: { name: "Grandma", icon: "👵", rate: 1.25, price: 50 },
+  farm: { name: "Farm", icon: "🌾", rate: 2, price: 100 },
+  mine: { name: "Mine", icon: "⛏️", rate: 3, price: 200 },
+  factory: { name: "Factory", icon: "🏭", rate: 4, price: 400 },
+  bank: { name: "Bank", icon: "🏦", rate: 5, price: 800 },
+  temple: { name: "Temple", icon: "🏛️", rate: 7, price: 1600 }
 };
 
 const DEFAULT_THEME = {
@@ -738,12 +746,23 @@ async function loadCookieGameState() {
     $("cookieGameStatus").textContent = "Couldn't load the cookie game: " + error.message;
     return;
   }
-  cookieState = data;
+  const { data: inventory, error: inventoryError } = await db.rpc("cookie_get_inventory");
+  if (inventoryError) {
+    $("cookieGameStatus").textContent = "Couldn't load your character collection: " + inventoryError.message;
+    return;
+  }
+  cookieState = { ...data, inventory: Array.isArray(inventory) ? inventory : [] };
   renderCookieGame();
 }
 
+function currentCharacterCopies() {
+  const characterId = cookieState?.character;
+  const owned = cookieState?.inventory?.find(item => item.character_id === characterId);
+  return Number(owned?.quantity || 0);
+}
+
 function cookieRate() {
-  return COOKIE_CHARACTERS[cookieState?.character]?.rate || 0;
+  return (COOKIE_CHARACTERS[cookieState?.character]?.rate || 0) * currentCharacterCopies();
 }
 
 function estimatedCookieBalance() {
@@ -774,7 +793,18 @@ function renderCookieGame() {
   $("cookieLauncherCount").textContent = formatCookies(balance);
   $("cookieCharacterIcon").textContent = character.icon;
   $("cookieCharacterName").textContent = character.name;
-  $("cookieProduction").textContent = character.rate + " cookies per second";
+  const copies = currentCharacterCopies();
+  const production = character.rate * copies;
+  $("cookieProduction").textContent = copies + " owned × " + character.rate + " = " + production + " cookies per second";
+  $("cookieShopName").textContent = character.icon + " " + character.name;
+  const firstPrice = character.price || 25;
+  const shopPrice = copies === 0 ? firstPrice : Math.ceil(firstPrice * 0.75);
+  $("cookieShopDetail").textContent = copies === 0
+    ? "First copy · Full price · " + character.rate + " cookies/sec"
+    : "Duplicate · 25% off · +" + character.rate + " cookies/sec";
+  $("cookieShopOwned").textContent = copies + " owned. " + (copies ? "Each copy adds " + character.rate + " cookies/sec on this character's day." : "Buy the first copy to start earning on this character's day.") + " Your collection carries over through the week.";
+  $("cookieBuyCharacter").textContent = "Buy · " + formatCookies(shopPrice) + " 🍪";
+  $("cookieBuyCharacter").disabled = balance < shopPrice;
   $("cookieClickHint").textContent = "+" + Number(player.click_power || 1) + " cookies per click";
   $("cookieCursorDetail").textContent = "+2 cookies per click · Level " + level + " · Current power: " + player.click_power;
 
@@ -879,6 +909,25 @@ async function buyCookieCursor() {
   }
   $("cookieGameStatus").textContent = "Cursor purchased! +2 click power 🖱️";
   renderCookieGame();
+}
+
+async function buyDailyCharacter() {
+  if (!currentUser) return;
+  if (cookiePendingClicks > 0 || cookieClickProcessing) {
+    $("cookieGameStatus").textContent = "One sec, finishing your clicks first!";
+    return;
+  }
+  $("cookieBuyCharacter").disabled = true;
+  const { error } = await db.rpc("cookie_buy_daily_character");
+  if (error) {
+    $("cookieGameStatus").textContent = error.message.includes("Not enough cookies")
+      ? "Not enough cookies yet!"
+      : "Couldn't buy this character. " + error.message;
+    renderCookieGame();
+    return;
+  }
+  $("cookieGameStatus").textContent = "Character purchased! It will produce cookies on its featured day. 🍪";
+  await loadCookieGameState();
 }
 
 async function enterMailbox() {
@@ -1040,6 +1089,7 @@ $("cookieLauncher").addEventListener("click", openCookieGame);
 $("cookieClose").addEventListener("click", closeCookieGame);
 $("cookieClickButton").addEventListener("click", clickCookie);
 $("cookieBuyCursor").addEventListener("click", buyCookieCursor);
+$("cookieBuyCharacter").addEventListener("click", buyDailyCharacter);
 
 $("logoutBtn").addEventListener("click", async () => {
   closeCookieGame();
