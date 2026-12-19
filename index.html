@@ -1,0 +1,277 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Place</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #f3f3f1;
+  color: #33332f;
+  font-family: Arial, sans-serif;
+  padding: 30px 16px;
+}
+
+main {
+  max-width: 560px;
+  margin: auto;
+}
+
+header {
+  text-align: center;
+  margin: 45px 0 35px;
+}
+
+h1 {
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: #888;
+  font-size: 13px;
+}
+
+.panel {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  border: 1px solid #e7e7e4;
+}
+
+input, textarea, button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 95px;
+}
+
+button {
+  background: #33332f;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+.note {
+  border-bottom: 1px solid #eee;
+  padding: 16px 0;
+}
+
+.note:last-child {
+  border: none;
+}
+
+.note small {
+  color: #888;
+  font-size: 12px;
+}
+
+.note p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+#status {
+  text-align: center;
+  color: #888;
+  font-size: 12px;
+  margin-top: 20px;
+}
+
+.hidden {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <h1>The Place</h1>
+  <div class="subtitle">A place.</div>
+</header>
+
+<section class="panel" id="login">
+  <h2>Welcome.</h2>
+  <p>Please sign in.</p>
+
+  <input id="email" type="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+
+  <button id="loginBtn">Enter</button>
+  <p id="loginError"></p>
+</section>
+
+<section id="mailbox" class="hidden">
+
+  <div class="panel">
+    <h2>Leave a message.</h2>
+
+    <textarea id="message" maxlength="1000"
+      placeholder="Write something..."></textarea>
+
+    <button id="sendBtn">Post</button>
+  </div>
+
+  <div class="panel">
+    <h2>Messages</h2>
+    <div id="messages">Loading...</div>
+  </div>
+
+  <button id="logoutBtn">Sign out</button>
+
+</section>
+
+<p id="status">The Place.</p>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://jldgdxmyqyhkjkgmlsfm.supabase.co";
+const SUPABASE_KEY = "sb_publishable_jtQm1ixasLCezjaVFPfxBw_czU3e7J6";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let currentUser = null;
+let channel = null;
+
+const $ = id => document.getElementById(id);
+
+async function loadMessages() {
+  const { data, error } = await db
+    .from("messages")
+    .select("id, sender_id, content, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("messages").textContent = "Couldn't load messages.";
+    return;
+  }
+
+  $("messages").innerHTML = "";
+
+  if (!data.length) {
+    $("messages").textContent = "Nothing here yet.";
+    return;
+  }
+
+  data.forEach(note => {
+    const item = document.createElement("div");
+    item.className = "note";
+
+    const heading = document.createElement("small");
+    heading.textContent =
+      (note.sender_id === currentUser.id ? "You" : "The other person")
+      + " · " + new Date(note.created_at).toLocaleString();
+
+    const content = document.createElement("p");
+    content.textContent = note.content;
+
+    item.append(heading, content);
+    $("messages").appendChild(item);
+  });
+}
+
+async function enterMailbox() {
+  $("loginBtn").disabled = true;
+  $("loginError").textContent = "";
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  $("loginBtn").disabled = false;
+
+  if (error) {
+    $("loginError").textContent = error.message;
+    return;
+  }
+
+  currentUser = data.user;
+
+  $("login").classList.add("hidden");
+  $("mailbox").classList.remove("hidden");
+
+  await loadMessages();
+
+  channel = db.channel("place-updates")
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "messages"
+    }, loadMessages)
+    .subscribe();
+}
+
+$("loginBtn").addEventListener("click", enterMailbox);
+
+$("sendBtn").addEventListener("click", async () => {
+  const content = $("message").value.trim();
+
+  if (!content || !currentUser) return;
+
+  $("sendBtn").disabled = true;
+
+  const { error } = await db.from("messages").insert({
+    sender_id: currentUser.id,
+    content
+  });
+
+  $("sendBtn").disabled = false;
+
+  if (error) {
+    $("status").textContent = "Message failed to send.";
+    return;
+  }
+
+  $("message").value = "";
+  $("status").textContent = "Posted.";
+  await loadMessages();
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  if (channel) {
+    await db.removeChannel(channel);
+    channel = null;
+  }
+
+  await db.auth.signOut();
+  currentUser = null;
+
+  $("mailbox").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("password").value = "";
+  $("status").textContent = "Signed out.";
+});
+
+</script>
+</body>
+</html>
