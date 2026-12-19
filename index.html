@@ -13,9 +13,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #f3f3f1;
-  color: #33332f;
-  font-family: Arial, sans-serif;
+  background: var(--page-bg, #f3f3f1);
+  color: var(--page-text, #33332f);
+  font-family: var(--page-font, Arial), sans-serif;
   padding: 30px 16px;
 }
 
@@ -42,7 +42,8 @@ h1 {
 }
 
 .panel {
-  background: white;
+  background: var(--card-bg, white);
+  color: var(--page-text, #33332f);
   padding: 22px;
   border-radius: 12px;
   margin-bottom: 16px;
@@ -65,8 +66,8 @@ textarea {
 }
 
 button {
-  background: #33332f;
-  color: white;
+  background: var(--button-bg, #33332f);
+  color: var(--button-text, white);
   border: none;
   cursor: pointer;
 }
@@ -151,6 +152,28 @@ button:disabled {
 .hidden {
   display: none;
 }
+
+.theme-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.theme-toggle-row input { width: auto; margin: 0; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.theme-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.theme-field input[type="color"] { width: 100%; height: 42px; padding: 4px; margin: 0; }
+.theme-field select { width: 100%; padding: 11px; border: 1px solid #ddd; border-radius: 7px; font: inherit; }
+.preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.preset-grid button { margin-top: 0; padding: 10px; }
+.theme-help { color: #888; font-size: 12px; line-height: 1.5; }
+
 </style>
 </head>
 
@@ -225,6 +248,42 @@ button:disabled {
     <small> Moods expire after 24 hours.</small>
   </div>
 
+  <div class="panel" id="themePanel">
+    <h2>Appearance</h2>
+    <p class="theme-help">Choose how The Place looks.</p>
+    <label class="theme-toggle-row" for="personalThemeToggle">
+      <span>Use my own theme</span>
+      <input id="personalThemeToggle" type="checkbox">
+    </label>
+    <p class="theme-help" id="themeModeHelp">You're using the shared theme. Changes affect both accounts.</p>
+
+    <div class="preset-grid">
+      <button type="button" class="preset-btn" data-preset="cozy">Cozy</button>
+      <button type="button" class="preset-btn" data-preset="midnight">Midnight</button>
+      <button type="button" class="preset-btn" data-preset="pastel">Pastel</button>
+      <button type="button" class="preset-btn" data-preset="nature">Nature</button>
+    </div>
+
+    <div class="theme-grid">
+      <label class="theme-field">Background<input id="themeBackground" type="color" value="#f3f3f1"></label>
+      <label class="theme-field">Cards<input id="themeCard" type="color" value="#ffffff"></label>
+      <label class="theme-field">Text<input id="themeText" type="color" value="#33332f"></label>
+      <label class="theme-field">Buttons<input id="themeButton" type="color" value="#33332f"></label>
+      <label class="theme-field" style="grid-column: 1 / -1;">Font
+        <select id="themeFont">
+          <option value="Arial">Arial</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Verdana">Verdana</option>
+          <option value="Trebuchet MS">Trebuchet MS</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+      </label>
+    </div>
+    <button id="saveThemeBtn" type="button">Save theme</button>
+    <button id="resetThemeBtn" type="button">Reset to default</button>
+    <p class="theme-help" id="themeStatus"></p>
+  </div>
+
   <div class="panel">
     <h2>Leave a message.</h2>
 
@@ -260,8 +319,151 @@ let currentUser = null;
 let channel = null;
 let selectedMood = null;
 let customSelected = false;
+let personalThemeEnabled = false;
+let activeTheme = null;
+
+const DEFAULT_THEME = {
+  background: "#f3f3f1",
+  card: "#ffffff",
+  text_color: "#33332f",
+  button: "#33332f",
+  font: "Arial"
+};
+
+const THEME_PRESETS = {
+  cozy: { background: "#f3eee7", card: "#fffaf3", text_color: "#493d35", button: "#806653", font: "Georgia" },
+  midnight: { background: "#171923", card: "#252938", text_color: "#eeeeF5", button: "#6674a8", font: "Arial" },
+  pastel: { background: "#f8edf3", card: "#fff9fc", text_color: "#594653", button: "#b77f9e", font: "Trebuchet MS" },
+  nature: { background: "#eaf0e8", card: "#f8fbf6", text_color: "#34483a", button: "#607d62", font: "Verdana" }
+};
 
 const $ = id => document.getElementById(id);
+
+function safeTheme(row) {
+  const validColor = value => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
+  const allowedFonts = ["Arial", "Georgia", "Verdana", "Trebuchet MS", "Courier New"];
+  return {
+    background: validColor(row?.background) || DEFAULT_THEME.background,
+    card: validColor(row?.card) || DEFAULT_THEME.card,
+    text_color: validColor(row?.text_color) || DEFAULT_THEME.text_color,
+    button: validColor(row?.button) || DEFAULT_THEME.button,
+    font: allowedFonts.includes(row?.font) ? row.font : DEFAULT_THEME.font
+  };
+}
+
+function applyTheme(row) {
+  const theme = safeTheme(row);
+  document.documentElement.style.setProperty("--page-bg", theme.background);
+  document.documentElement.style.setProperty("--card-bg", theme.card);
+  document.documentElement.style.setProperty("--page-text", theme.text_color);
+  document.documentElement.style.setProperty("--button-bg", theme.button);
+  document.documentElement.style.setProperty("--page-font", '"' + theme.font + '"');
+  activeTheme = theme;
+  $("themeBackground").value = theme.background;
+  $("themeCard").value = theme.card;
+  $("themeText").value = theme.text_color;
+  $("themeButton").value = theme.button;
+  $("themeFont").value = theme.font;
+}
+
+function readThemeEditor() {
+  return {
+    background: $("themeBackground").value,
+    card: $("themeCard").value,
+    text_color: $("themeText").value,
+    button: $("themeButton").value,
+    font: $("themeFont").value
+  };
+}
+
+async function loadTheme() {
+  const { data: personal, error: personalError } = await db
+    .from("personal_themes")
+    .select("enabled, background, card, text_color, button, font")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (personalError) {
+    $("themeStatus").textContent = "Couldn't load your theme settings.";
+    return;
+  }
+
+  let settings = personal;
+  if (!settings) {
+    const { data: created, error: createError } = await db
+      .from("personal_themes")
+      .insert({ user_id: currentUser.id, enabled: false })
+      .select("enabled, background, card, text_color, button, font")
+      .single();
+    if (createError) {
+      $("themeStatus").textContent = "Couldn't set up your theme settings.";
+      return;
+    }
+    settings = created;
+  }
+
+  personalThemeEnabled = !!settings.enabled;
+  $("personalThemeToggle").checked = personalThemeEnabled;
+  $("themeModeHelp").textContent = personalThemeEnabled
+    ? "You're using your personal theme. Only you see these changes."
+    : "You're using the shared theme. Changes affect both accounts.";
+
+  if (personalThemeEnabled) {
+    applyTheme(settings);
+  } else {
+    const { data: shared, error: sharedError } = await db
+      .from("shared_theme")
+      .select("background, card, text_color, button, font")
+      .eq("id", true)
+      .single();
+    if (sharedError) {
+      $("themeStatus").textContent = "Couldn't load the shared theme.";
+      return;
+    }
+    applyTheme(shared);
+  }
+}
+
+async function saveTheme() {
+  if (!currentUser) return;
+  $("saveThemeBtn").disabled = true;
+  const theme = readThemeEditor();
+  const table = personalThemeEnabled ? "personal_themes" : "shared_theme";
+  let query;
+  if (personalThemeEnabled) {
+    query = db.from(table).update({ ...theme, updated_at: new Date().toISOString() }).eq("user_id", currentUser.id);
+  } else {
+    query = db.from(table).update({ ...theme, updated_at: new Date().toISOString() }).eq("id", true);
+  }
+  const { error } = await query;
+  $("saveThemeBtn").disabled = false;
+  if (error) {
+    $("themeStatus").textContent = "Couldn't save theme. " + error.message;
+    return;
+  }
+  applyTheme(theme);
+  $("themeStatus").textContent = personalThemeEnabled ? "Your theme is saved." : "Shared theme saved for both of you.";
+}
+
+async function setPersonalTheme(enabled) {
+  if (!currentUser) return;
+  $("personalThemeToggle").disabled = true;
+  const { error } = await db.from("personal_themes")
+    .update({ enabled, updated_at: new Date().toISOString() })
+    .eq("user_id", currentUser.id);
+  $("personalThemeToggle").disabled = false;
+  if (error) {
+    $("personalThemeToggle").checked = personalThemeEnabled;
+    $("themeStatus").textContent = "Couldn't change theme mode. " + error.message;
+    return;
+  }
+  personalThemeEnabled = enabled;
+  $("themeModeHelp").textContent = enabled
+    ? "You're using your personal theme. Only you see these changes."
+    : "You're using the shared theme. Changes affect both accounts.";
+  $("themeStatus").textContent = "Theme mode updated.";
+  await loadTheme();
+}
 
 async function loadMessages() {
   const { data, error } = await db
@@ -382,6 +584,7 @@ async function enterMailbox() {
 
   await loadMessages();
   await loadMoods();
+  await loadTheme();
 
   channel = db.channel("place-updates")
     .on("postgres_changes", {
@@ -394,6 +597,17 @@ async function enterMailbox() {
       schema: "public",
       table: "moods"
     }, loadMoods)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "shared_theme"
+    }, () => { if (!personalThemeEnabled) loadTheme(); })
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "personal_themes",
+      filter: "user_id=eq." + currentUser.id
+    }, loadTheme)
     .subscribe();
 }
 
@@ -480,6 +694,27 @@ $("sendBtn").addEventListener("click", async () => {
   await loadMessages();
 });
 
+$("personalThemeToggle").addEventListener("change", event => {
+  setPersonalTheme(event.target.checked);
+});
+
+$("saveThemeBtn").addEventListener("click", saveTheme);
+
+$("resetThemeBtn").addEventListener("click", () => {
+  applyTheme(DEFAULT_THEME);
+  $("themeStatus").textContent = "Default preview. Press Save theme to apply it.";
+});
+
+document.querySelectorAll(".preset-btn").forEach(button => {
+  button.addEventListener("click", () => {
+    const preset = THEME_PRESETS[button.dataset.preset];
+    if (preset) {
+      applyTheme(preset);
+      $("themeStatus").textContent = "Preset preview. Press Save theme to apply it.";
+    }
+  });
+});
+
 $("logoutBtn").addEventListener("click", async () => {
   if (channel) {
     await db.removeChannel(channel);
@@ -488,6 +723,8 @@ $("logoutBtn").addEventListener("click", async () => {
 
   await db.auth.signOut();
   currentUser = null;
+  personalThemeEnabled = false;
+  applyTheme(DEFAULT_THEME);
 
   $("mailbox").classList.add("hidden");
   $("login").classList.remove("hidden");
