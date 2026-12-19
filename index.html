@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Place</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 * { box-sizing: border-box; }
 
@@ -72,6 +73,57 @@ button {
 
 button:disabled {
   opacity: .5;
+  cursor: not-allowed;
+}
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mood-choice {
+  background: #f3f3f1;
+  color: #33332f;
+  border: 1px solid #e7e7e4;
+  padding: 13px 5px;
+  margin: 0;
+}
+
+.mood-choice.selected {
+  background: #e5e5df;
+  border: 2px solid #77776e;
+}
+
+.mood-choice span {
+  display: block;
+  font-size: 23px;
+  margin-bottom: 5px;
+}
+
+.custom-mood {
+  background: #f3f3f1;
+  color: #33332f;
+  border: 1px solid #e7e7e4;
+}
+
+.mood-entry {
+  border-bottom: 1px solid #eee;
+  padding: 12px 0;
+}
+
+.mood-entry:last-child {
+  border: none;
+}
+
+.mood-entry small,
+.note small {
+  color: #888;
+  font-size: 12px;
+}
+
+.mood-entry p {
+  margin: 6px 0;
 }
 
 .note {
@@ -81,11 +133,6 @@ button:disabled {
 
 .note:last-child {
   border: none;
-}
-
-.note small {
-  color: #888;
-  font-size: 12px;
 }
 
 .note p {
@@ -129,6 +176,56 @@ button:disabled {
 <section id="mailbox" class="hidden">
 
   <div class="panel">
+    <h2>How are you feeling?</h2>
+
+    <div class="mood-grid">
+      <button class="mood-choice" data-mood="Happy">
+        <span>☀️</span>Happy
+      </button>
+
+      <button class="mood-choice" data-mood="Loved">
+        <span>🥹</span>Loved
+      </button>
+
+      <button class="mood-choice" data-mood="Calm">
+        <span>🌿</span>Calm
+      </button>
+
+      <button class="mood-choice" data-mood="Tired">
+        <span>😴</span>Tired
+      </button>
+
+      <button class="mood-choice" data-mood="Down">
+        <span>🌧️</span>Down
+      </button>
+
+      <button class="mood-choice" data-mood="Thinking">
+        <span>💭</span>Thinking
+      </button>
+
+      <button class="mood-choice custom-mood" id="customMoodBtn">
+        <span>✏️</span>Make your own
+      </button>
+    </div>
+
+    <div id="customMoodArea" class="hidden">
+      <input id="customMoodInput" maxlength="40"
+        placeholder="What's your mood?">
+    </div>
+
+    <textarea id="moodNote" maxlength="120"
+      placeholder="Add a little note (optional)..."></textarea>
+
+    <button id="saveMoodBtn">Update mood</button>
+  </div>
+
+  <div class="panel">
+    <h2>Moods</h2>
+    <div id="moodDisplay">Loading...</div>
+    <small> Moods expire after 24 hours.</small>
+  </div>
+
+  <div class="panel">
     <h2>Leave a message.</h2>
 
     <textarea id="message" maxlength="1000"
@@ -161,6 +258,8 @@ const db = window.supabase.createClient(
 
 let currentUser = null;
 let channel = null;
+let selectedMood = null;
+let customSelected = false;
 
 const $ = id => document.getElementById(id);
 
@@ -199,6 +298,67 @@ async function loadMessages() {
   });
 }
 
+async function loadMoods() {
+  const { data, error } = await db
+    .from("moods")
+    .select("user_id, mood, note, updated_at");
+
+  if (error) {
+    $("moodDisplay").textContent = "Couldn't load moods.";
+    return;
+  }
+
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+
+  const activeMoods = data.filter(m =>
+    new Date(m.updated_at).getTime() > cutoff
+  );
+
+  const ownMood = activeMoods.find(m =>
+    m.user_id === currentUser.id
+  );
+
+  const otherMood = activeMoods.find(m =>
+    m.user_id !== currentUser.id
+  );
+
+  $("moodDisplay").innerHTML = "";
+
+  function showMood(label, mood) {
+    const item = document.createElement("div");
+    item.className = "mood-entry";
+
+    const heading = document.createElement("small");
+    heading.textContent = label;
+
+    const content = document.createElement("p");
+    content.textContent = mood
+      ? mood.mood
+      : "No mood set yet.";
+
+    item.append(heading, content);
+
+    if (mood && mood.note) {
+      const note = document.createElement("small");
+      note.textContent = mood.note;
+      item.appendChild(note);
+    }
+
+    if (mood) {
+      const time = document.createElement("small");
+      time.textContent =
+        "Updated " + new Date(mood.updated_at).toLocaleString();
+      item.appendChild(document.createElement("br"));
+      item.appendChild(time);
+    }
+
+    $("moodDisplay").appendChild(item);
+  }
+
+  showMood("You", ownMood);
+  showMood("The other person", otherMood);
+}
+
 async function enterMailbox() {
   $("loginBtn").disabled = true;
   $("loginError").textContent = "";
@@ -221,6 +381,7 @@ async function enterMailbox() {
   $("mailbox").classList.remove("hidden");
 
   await loadMessages();
+  await loadMoods();
 
   channel = db.channel("place-updates")
     .on("postgres_changes", {
@@ -228,10 +389,72 @@ async function enterMailbox() {
       schema: "public",
       table: "messages"
     }, loadMessages)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "moods"
+    }, loadMoods)
     .subscribe();
 }
 
 $("loginBtn").addEventListener("click", enterMailbox);
+
+document.querySelectorAll(".mood-choice[data-mood]")
+  .forEach(button => {
+    button.addEventListener("click", () => {
+      selectedMood = button.dataset.mood;
+      customSelected = false;
+
+      $("customMoodArea").classList.add("hidden");
+
+      document.querySelectorAll(".mood-choice")
+        .forEach(b => b.classList.remove("selected"));
+
+      button.classList.add("selected");
+    });
+  });
+
+$("customMoodBtn").addEventListener("click", () => {
+  selectedMood = null;
+  customSelected = true;
+
+  document.querySelectorAll(".mood-choice")
+    .forEach(b => b.classList.remove("selected"));
+
+  $("customMoodBtn").classList.add("selected");
+  $("customMoodArea").classList.remove("hidden");
+  $("customMoodInput").focus();
+});
+
+$("saveMoodBtn").addEventListener("click", async () => {
+  let mood = customSelected
+    ? $("customMoodInput").value.trim()
+    : selectedMood;
+
+  if (!mood) {
+    $("status").textContent = "Choose or enter a mood first.";
+    return;
+  }
+
+  $("saveMoodBtn").disabled = true;
+
+  const { error } = await db.from("moods").upsert({
+    user_id: currentUser.id,
+    mood: mood,
+    note: $("moodNote").value.trim() || null,
+    updated_at: new Date().toISOString()
+  });
+
+  $("saveMoodBtn").disabled = false;
+
+  if (error) {
+    $("status").textContent = "Couldn't update mood.";
+    return;
+  }
+
+  $("status").textContent = "Mood updated.";
+  await loadMoods();
+});
 
 $("sendBtn").addEventListener("click", async () => {
   const content = $("message").value.trim();
