@@ -13,9 +13,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #f3f3f1;
-  color: #33332f;
-  font-family: Arial, sans-serif;
+  background: var(--page-bg, #f3f3f1);
+  color: var(--page-text, #33332f);
+  font-family: var(--page-font, Arial), sans-serif;
   padding: 30px 16px;
 }
 
@@ -42,7 +42,8 @@ h1 {
 }
 
 .panel {
-  background: white;
+  background: var(--card-bg, white);
+  color: var(--page-text, #33332f);
   padding: 22px;
   border-radius: 12px;
   margin-bottom: 16px;
@@ -65,8 +66,8 @@ textarea {
 }
 
 button {
-  background: #33332f;
-  color: white;
+  background: var(--button-bg, #33332f);
+  color: var(--button-text, white);
   border: none;
   cursor: pointer;
 }
@@ -151,6 +152,152 @@ button:disabled {
 .hidden {
   display: none;
 }
+
+.theme-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.theme-toggle-row input { width: auto; margin: 0; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.theme-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.theme-field input[type="color"] { width: 100%; height: 42px; padding: 4px; margin: 0; }
+.theme-field select { width: 100%; padding: 11px; border: 1px solid #ddd; border-radius: 7px; font: inherit; }
+.preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.preset-grid button { margin-top: 0; padding: 10px; }
+.theme-help { color: #888; font-size: 12px; line-height: 1.5; }
+
+
+
+/* Cookie competition */
+.cookie-launcher {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 50;
+  width: auto;
+  min-width: 64px;
+  padding: 11px 15px;
+  margin: 0;
+  border-radius: 999px;
+  box-shadow: 0 5px 22px rgba(0,0,0,.18);
+  font-size: 17px;
+}
+.cookie-launcher .cookie-launcher-count {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cookie-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow-y: auto;
+  background: var(--page-bg, #f3f3f1);
+  color: var(--page-text, #33332f);
+  padding: max(14px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+}
+.cookie-overlay.open { display: block; }
+.cookie-game {
+  width: min(100%, 720px);
+  min-height: calc(100dvh - 34px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cookie-game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.cookie-game-header h2 { margin: 0; font-size: 21px; }
+.cookie-close {
+  width: auto;
+  min-width: 42px;
+  padding: 9px 13px;
+  margin: 0;
+  font-size: 20px;
+}
+.cookie-stat-card, .cookie-section {
+  background: var(--card-bg, white);
+  border: 1px solid rgba(120,120,120,.18);
+  border-radius: 14px;
+  padding: 17px;
+}
+.cookie-daily {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.cookie-character-icon { font-size: 42px; line-height: 1; }
+.cookie-daily small, .cookie-muted { color: #888; font-size: 12px; }
+.cookie-daily strong { display: block; font-size: 17px; margin: 3px 0; }
+.cookie-balance {
+  text-align: center;
+  font-size: clamp(30px, 8vw, 46px);
+  font-weight: 700;
+  letter-spacing: -1px;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.cookie-balance-label { text-align: center; color: #888; font-size: 12px; }
+.cookie-big-button {
+  display: block;
+  width: min(62vw, 230px);
+  height: min(62vw, 230px);
+  margin: 5px auto 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 7px solid rgba(255,255,255,.55);
+  background: radial-gradient(circle at 35% 28%, #f7d99c, #bd7739 72%, #88502d);
+  color: #fff;
+  font-size: clamp(74px, 20vw, 112px);
+  line-height: 1;
+  box-shadow: 0 9px 0 #754326, 0 14px 24px rgba(0,0,0,.17);
+  text-shadow: 0 3px 4px rgba(0,0,0,.2);
+  touch-action: manipulation;
+  user-select: none;
+}
+.cookie-big-button:active { transform: translateY(6px) scale(.97); box-shadow: 0 3px 0 #754326, 0 7px 14px rgba(0,0,0,.15); }
+.cookie-click-hint { text-align: center; color: #888; font-size: 12px; margin: 8px 0 0; }
+.cookie-upgrade-row, .cookie-leader-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(130,130,130,.16);
+}
+.cookie-upgrade-row:last-child, .cookie-leader-row:last-child { border-bottom: 0; }
+.cookie-upgrade-row button {
+  width: auto;
+  min-width: 108px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.cookie-upgrade-name { font-weight: 600; }
+.cookie-upgrade-detail { color: #888; font-size: 12px; margin-top: 3px; }
+.cookie-leader-row strong { font-variant-numeric: tabular-nums; }
+.cookie-game-status { min-height: 18px; text-align: center; color: #888; font-size: 12px; }
+.cookie-game-footer { text-align: center; color: #888; font-size: 11px; padding: 3px 0 12px; }
+body.cookie-open { overflow: hidden; }
+@media (min-width: 600px) {
+  .cookie-game-main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .cookie-game-main .cookie-section { height: 100%; }
+}
+
 </style>
 </head>
 
@@ -225,6 +372,42 @@ button:disabled {
     <small> Moods expire after 24 hours.</small>
   </div>
 
+  <div class="panel" id="themePanel">
+    <h2>Appearance</h2>
+    <p class="theme-help">Choose how The Place looks.</p>
+    <label class="theme-toggle-row" for="personalThemeToggle">
+      <span>Use my own theme</span>
+      <input id="personalThemeToggle" type="checkbox">
+    </label>
+    <p class="theme-help" id="themeModeHelp">You're using the shared theme. Changes affect both accounts.</p>
+
+    <div class="preset-grid">
+      <button type="button" class="preset-btn" data-preset="cozy">Cozy</button>
+      <button type="button" class="preset-btn" data-preset="midnight">Midnight</button>
+      <button type="button" class="preset-btn" data-preset="pastel">Pastel</button>
+      <button type="button" class="preset-btn" data-preset="nature">Nature</button>
+    </div>
+
+    <div class="theme-grid">
+      <label class="theme-field">Background<input id="themeBackground" type="color" value="#f3f3f1"></label>
+      <label class="theme-field">Cards<input id="themeCard" type="color" value="#ffffff"></label>
+      <label class="theme-field">Text<input id="themeText" type="color" value="#33332f"></label>
+      <label class="theme-field">Buttons<input id="themeButton" type="color" value="#33332f"></label>
+      <label class="theme-field" style="grid-column: 1 / -1;">Font
+        <select id="themeFont">
+          <option value="Arial">Arial</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Verdana">Verdana</option>
+          <option value="Trebuchet MS">Trebuchet MS</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+      </label>
+    </div>
+    <button id="saveThemeBtn" type="button">Save theme</button>
+    <button id="resetThemeBtn" type="button">Reset to default</button>
+    <p class="theme-help" id="themeStatus"></p>
+  </div>
+
   <div class="panel">
     <h2>Leave a message.</h2>
 
@@ -243,6 +426,36 @@ button:disabled {
 
 </section>
 
+<button id="cookieLauncher" class="cookie-launcher hidden" type="button" aria-label="Open Cookie Competition">🍪 <span class="cookie-launcher-count" id="cookieLauncherCount">0</span></button>
+
+<div id="cookieOverlay" class="cookie-overlay" aria-hidden="true">
+  <div class="cookie-game">
+    <div class="cookie-game-header">
+      <div><h2>Cookie Competition 🍪</h2><div class="cookie-muted" id="cookieWeekLabel">This week's competition</div></div>
+      <button id="cookieClose" class="cookie-close" type="button" aria-label="Close game">×</button>
+    </div>
+    <div class="cookie-stat-card"><div class="cookie-daily">
+      <div class="cookie-character-icon" id="cookieCharacterIcon">🍪</div>
+      <div><small>Today's character</small><strong id="cookieCharacterName">Loading...</strong><div class="cookie-muted" id="cookieProduction">Loading production...</div></div>
+    </div></div>
+    <div class="cookie-game-main">
+      <section class="cookie-section">
+        <div class="cookie-balance" id="cookieBalance">0</div><div class="cookie-balance-label">cookies available</div>
+        <button id="cookieClickButton" class="cookie-big-button" type="button" aria-label="Click the cookie">🍪</button>
+        <p class="cookie-click-hint" id="cookieClickHint">Click the cookie to earn more!</p>
+      </section>
+      <section class="cookie-section">
+        <h3 style="margin:0 0 8px;">Upgrades</h3>
+        <div class="cookie-upgrade-row"><div><div class="cookie-upgrade-name">🖱️ Cursor</div><div class="cookie-upgrade-detail" id="cookieCursorDetail">+2 cookies per click · Level 0</div></div><button id="cookieBuyCursor" type="button">Buy · 25 🍪</button></div>
+        <p class="cookie-muted" style="line-height:1.5;margin:12px 0 0;">Each cursor adds 2 cookies per click. Prices increase with every purchase.</p>
+      </section>
+    </div>
+    <section class="cookie-section"><h3 style="margin:0 0 8px;">Weekly leaderboard 🏆</h3><div id="cookieLeaderboard"><div class="cookie-muted">Loading scores...</div></div></section>
+    <div class="cookie-game-status" id="cookieGameStatus"></div>
+    <div class="cookie-game-footer">New characters each day · Fresh competition every Monday</div>
+  </div>
+</div>
+
 <p id="status">The Place.</p>
 
 </main>
@@ -260,8 +473,167 @@ let currentUser = null;
 let channel = null;
 let selectedMood = null;
 let customSelected = false;
+let personalThemeEnabled = false;
+let activeTheme = null;
+let cookieState = null;
+let cookieDisplayTimer = null;
+let cookieRefreshTimer = null;
+let cookieClickQueue = 0;
+let cookiePendingClicks = 0;
+let cookieClickProcessing = false;
+
+const COOKIE_CHARACTERS = {
+  cursor: { name: "Cursor", icon: "🖱️", rate: 1 },
+  grandma: { name: "Grandma", icon: "👵", rate: 1.25 },
+  farm: { name: "Farm", icon: "🌾", rate: 2 },
+  mine: { name: "Mine", icon: "⛏️", rate: 3 },
+  factory: { name: "Factory", icon: "🏭", rate: 4 },
+  bank: { name: "Bank", icon: "🏦", rate: 5 },
+  temple: { name: "Temple", icon: "🏛️", rate: 7 }
+};
+
+const DEFAULT_THEME = {
+  background: "#f3f3f1",
+  card: "#ffffff",
+  text_color: "#33332f",
+  button: "#33332f",
+  font: "Arial"
+};
+
+const THEME_PRESETS = {
+  cozy: { background: "#f3eee7", card: "#fffaf3", text_color: "#493d35", button: "#806653", font: "Georgia" },
+  midnight: { background: "#171923", card: "#252938", text_color: "#eeeeF5", button: "#6674a8", font: "Arial" },
+  pastel: { background: "#f8edf3", card: "#fff9fc", text_color: "#594653", button: "#b77f9e", font: "Trebuchet MS" },
+  nature: { background: "#eaf0e8", card: "#f8fbf6", text_color: "#34483a", button: "#607d62", font: "Verdana" }
+};
 
 const $ = id => document.getElementById(id);
+
+function safeTheme(row) {
+  const validColor = value => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
+  const allowedFonts = ["Arial", "Georgia", "Verdana", "Trebuchet MS", "Courier New"];
+  return {
+    background: validColor(row?.background) || DEFAULT_THEME.background,
+    card: validColor(row?.card) || DEFAULT_THEME.card,
+    text_color: validColor(row?.text_color) || DEFAULT_THEME.text_color,
+    button: validColor(row?.button) || DEFAULT_THEME.button,
+    font: allowedFonts.includes(row?.font) ? row.font : DEFAULT_THEME.font
+  };
+}
+
+function applyTheme(row) {
+  const theme = safeTheme(row);
+  document.documentElement.style.setProperty("--page-bg", theme.background);
+  document.documentElement.style.setProperty("--card-bg", theme.card);
+  document.documentElement.style.setProperty("--page-text", theme.text_color);
+  document.documentElement.style.setProperty("--button-bg", theme.button);
+  document.documentElement.style.setProperty("--page-font", '"' + theme.font + '"');
+  activeTheme = theme;
+  $("themeBackground").value = theme.background;
+  $("themeCard").value = theme.card;
+  $("themeText").value = theme.text_color;
+  $("themeButton").value = theme.button;
+  $("themeFont").value = theme.font;
+}
+
+function readThemeEditor() {
+  return {
+    background: $("themeBackground").value,
+    card: $("themeCard").value,
+    text_color: $("themeText").value,
+    button: $("themeButton").value,
+    font: $("themeFont").value
+  };
+}
+
+async function loadTheme() {
+  const { data: personal, error: personalError } = await db
+    .from("personal_themes")
+    .select("enabled, background, card, text_color, button, font")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (personalError) {
+    $("themeStatus").textContent = "Couldn't load your theme settings.";
+    return;
+  }
+
+  let settings = personal;
+  if (!settings) {
+    const { data: created, error: createError } = await db
+      .from("personal_themes")
+      .insert({ user_id: currentUser.id, enabled: false })
+      .select("enabled, background, card, text_color, button, font")
+      .single();
+    if (createError) {
+      $("themeStatus").textContent = "Couldn't set up your theme settings.";
+      return;
+    }
+    settings = created;
+  }
+
+  personalThemeEnabled = !!settings.enabled;
+  $("personalThemeToggle").checked = personalThemeEnabled;
+  $("themeModeHelp").textContent = personalThemeEnabled
+    ? "You're using your personal theme. Only you see these changes."
+    : "You're using the shared theme. Changes affect both accounts.";
+
+  if (personalThemeEnabled) {
+    applyTheme(settings);
+  } else {
+    const { data: shared, error: sharedError } = await db
+      .from("shared_theme")
+      .select("background, card, text_color, button, font")
+      .eq("id", true)
+      .single();
+    if (sharedError) {
+      $("themeStatus").textContent = "Couldn't load the shared theme.";
+      return;
+    }
+    applyTheme(shared);
+  }
+}
+
+async function saveTheme() {
+  if (!currentUser) return;
+  $("saveThemeBtn").disabled = true;
+  const theme = readThemeEditor();
+  const table = personalThemeEnabled ? "personal_themes" : "shared_theme";
+  let query;
+  if (personalThemeEnabled) {
+    query = db.from(table).update({ ...theme, updated_at: new Date().toISOString() }).eq("user_id", currentUser.id);
+  } else {
+    query = db.from(table).update({ ...theme, updated_at: new Date().toISOString() }).eq("id", true);
+  }
+  const { error } = await query;
+  $("saveThemeBtn").disabled = false;
+  if (error) {
+    $("themeStatus").textContent = "Couldn't save theme. " + error.message;
+    return;
+  }
+  applyTheme(theme);
+  $("themeStatus").textContent = personalThemeEnabled ? "Your theme is saved." : "Shared theme saved for both of you.";
+}
+
+async function setPersonalTheme(enabled) {
+  if (!currentUser) return;
+  $("personalThemeToggle").disabled = true;
+  const { error } = await db.from("personal_themes")
+    .update({ enabled, updated_at: new Date().toISOString() })
+    .eq("user_id", currentUser.id);
+  $("personalThemeToggle").disabled = false;
+  if (error) {
+    $("personalThemeToggle").checked = personalThemeEnabled;
+    $("themeStatus").textContent = "Couldn't change theme mode. " + error.message;
+    return;
+  }
+  personalThemeEnabled = enabled;
+  $("themeModeHelp").textContent = enabled
+    ? "You're using your personal theme. Only you see these changes."
+    : "You're using the shared theme. Changes affect both accounts.";
+  $("themeStatus").textContent = "Theme mode updated.";
+  await loadTheme();
+}
 
 async function loadMessages() {
   const { data, error } = await db
@@ -359,6 +731,156 @@ async function loadMoods() {
   showMood("The other person", otherMood);
 }
 
+async function loadCookieGameState() {
+  if (!currentUser) return;
+  const { data, error } = await db.rpc("cookie_get_state");
+  if (error) {
+    $("cookieGameStatus").textContent = "Couldn't load the cookie game: " + error.message;
+    return;
+  }
+  cookieState = data;
+  renderCookieGame();
+}
+
+function cookieRate() {
+  return COOKIE_CHARACTERS[cookieState?.character]?.rate || 0;
+}
+
+function estimatedCookieBalance() {
+  const player = cookieState?.player;
+  if (!player) return 0;
+  const base = Number(player.cookies || 0);
+  const remainder = Number(player.production_remainder || 0);
+  const collectedAt = new Date(player.last_collected_at).getTime();
+  const elapsed = Number.isFinite(collectedAt)
+    ? Math.max(0, (Date.now() - collectedAt) / 1000)
+    : 0;
+  return Math.floor(base + remainder + elapsed * cookieRate() + cookiePendingClicks * Number(player.click_power || 1));
+}
+
+function formatCookies(value) {
+  return Math.floor(Number(value) || 0).toLocaleString();
+}
+
+function renderCookieGame() {
+  if (!cookieState?.player) return;
+  const player = cookieState.player;
+  const character = COOKIE_CHARACTERS[cookieState.character] || { name: "Cookie", icon: "🍪", rate: 0 };
+  const balance = estimatedCookieBalance();
+  const level = Number(player.cursor_level || 0);
+  const cost = level >= 12 ? null : 25 * Math.pow(4, level);
+
+  $("cookieBalance").textContent = formatCookies(balance);
+  $("cookieLauncherCount").textContent = formatCookies(balance);
+  $("cookieCharacterIcon").textContent = character.icon;
+  $("cookieCharacterName").textContent = character.name;
+  $("cookieProduction").textContent = character.rate + " cookies per second";
+  $("cookieClickHint").textContent = "+" + Number(player.click_power || 1) + " cookies per click";
+  $("cookieCursorDetail").textContent = "+2 cookies per click · Level " + level + " · Current power: " + player.click_power;
+
+  const buyButton = $("cookieBuyCursor");
+  if (cost === null) {
+    buyButton.textContent = "Max level";
+    buyButton.disabled = true;
+  } else {
+    buyButton.textContent = "Buy · " + formatCookies(cost) + " 🍪";
+    buyButton.disabled = balance < cost;
+  }
+
+  const leaderboard = Array.isArray(cookieState.leaderboard) ? cookieState.leaderboard : [];
+  $("cookieLeaderboard").innerHTML = "";
+  if (!leaderboard.length) {
+    $("cookieLeaderboard").textContent = "No scores yet.";
+  } else {
+    leaderboard.forEach((entry, index) => {
+      const row = document.createElement("div");
+      row.className = "cookie-leader-row";
+      const name = document.createElement("span");
+      name.textContent = (index === 0 ? "🥇 " : index === 1 ? "🥈 " : "🥉 ") +
+        (entry.user_id === currentUser.id ? "You" : "The other person");
+      const score = document.createElement("strong");
+      score.textContent = formatCookies(entry.cookies) + " 🍪";
+      row.append(name, score);
+      $("cookieLeaderboard").appendChild(row);
+    });
+  }
+}
+
+function openCookieGame() {
+  $("cookieOverlay").classList.add("open");
+  $("cookieOverlay").setAttribute("aria-hidden", "false");
+  document.body.classList.add("cookie-open");
+  loadCookieGameState();
+  if (cookieDisplayTimer) clearInterval(cookieDisplayTimer);
+  if (cookieRefreshTimer) clearInterval(cookieRefreshTimer);
+  cookieDisplayTimer = setInterval(renderCookieGame, 1000);
+  cookieRefreshTimer = setInterval(loadCookieGameState, 15000);
+}
+
+function closeCookieGame() {
+  $("cookieOverlay").classList.remove("open");
+  $("cookieOverlay").setAttribute("aria-hidden", "true");
+  document.body.classList.remove("cookie-open");
+  if (cookieDisplayTimer) clearInterval(cookieDisplayTimer);
+  if (cookieRefreshTimer) clearInterval(cookieRefreshTimer);
+  cookieDisplayTimer = null;
+  cookieRefreshTimer = null;
+}
+
+async function processCookieClickQueue() {
+  if (cookieClickProcessing || !currentUser) return;
+  cookieClickProcessing = true;
+  while (cookieClickQueue > 0) {
+    cookieClickQueue--;
+    const { data, error } = await db.rpc("cookie_click");
+    cookiePendingClicks = Math.max(0, cookiePendingClicks - 1);
+    if (error) {
+      cookieClickQueue = 0;
+      $("cookieGameStatus").textContent = "Click didn't register. " + error.message;
+      await loadCookieGameState();
+      break;
+    }
+    if (cookieState) {
+      cookieState.player = data;
+      const entry = cookieState.leaderboard?.find(item => item.user_id === currentUser.id);
+      if (entry) entry.cookies = Number(data.total_earned || 0) + cookiePendingClicks * Number(data.click_power || 1);
+      else cookieState.leaderboard = [...(cookieState.leaderboard || []), { user_id: currentUser.id, cookies: Number(data.total_earned || 0) + cookiePendingClicks * Number(data.click_power || 1) }];
+    }
+    renderCookieGame();
+  }
+  cookieClickProcessing = false;
+}
+
+function clickCookie() {
+  if (!currentUser || !cookieState?.player) return;
+  cookieClickQueue++;
+  cookiePendingClicks++;
+  $("cookieGameStatus").textContent = "Cookie collected!";
+  renderCookieGame();
+  processCookieClickQueue();
+}
+
+async function buyCookieCursor() {
+  if (!currentUser) return;
+  if (cookiePendingClicks > 0) { $("cookieGameStatus").textContent = "One sec, finishing your clicks first!"; return; }
+  $("cookieBuyCursor").disabled = true;
+  const { data, error } = await db.rpc("cookie_buy_cursor");
+  if (error) {
+    $("cookieGameStatus").textContent = error.message.includes("Not enough cookies")
+      ? "Not enough cookies yet!"
+      : "Couldn't buy cursor. " + error.message;
+    renderCookieGame();
+    return;
+  }
+  if (cookieState) {
+    cookieState.player = data;
+    const entry = cookieState.leaderboard?.find(item => item.user_id === currentUser.id);
+    if (entry) entry.cookies = data.total_earned;
+  }
+  $("cookieGameStatus").textContent = "Cursor purchased! +2 click power 🖱️";
+  renderCookieGame();
+}
+
 async function enterMailbox() {
   $("loginBtn").disabled = true;
   $("loginError").textContent = "";
@@ -379,9 +901,11 @@ async function enterMailbox() {
 
   $("login").classList.add("hidden");
   $("mailbox").classList.remove("hidden");
+  $("cookieLauncher").classList.remove("hidden");
 
   await loadMessages();
   await loadMoods();
+  await loadTheme();
 
   channel = db.channel("place-updates")
     .on("postgres_changes", {
@@ -394,6 +918,17 @@ async function enterMailbox() {
       schema: "public",
       table: "moods"
     }, loadMoods)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "shared_theme"
+    }, () => { if (!personalThemeEnabled) loadTheme(); })
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "personal_themes",
+      filter: "user_id=eq." + currentUser.id
+    }, loadTheme)
     .subscribe();
 }
 
@@ -480,7 +1015,39 @@ $("sendBtn").addEventListener("click", async () => {
   await loadMessages();
 });
 
+$("personalThemeToggle").addEventListener("change", event => {
+  setPersonalTheme(event.target.checked);
+});
+
+$("saveThemeBtn").addEventListener("click", saveTheme);
+
+$("resetThemeBtn").addEventListener("click", () => {
+  applyTheme(DEFAULT_THEME);
+  $("themeStatus").textContent = "Default preview. Press Save theme to apply it.";
+});
+
+document.querySelectorAll(".preset-btn").forEach(button => {
+  button.addEventListener("click", () => {
+    const preset = THEME_PRESETS[button.dataset.preset];
+    if (preset) {
+      applyTheme(preset);
+      $("themeStatus").textContent = "Preset preview. Press Save theme to apply it.";
+    }
+  });
+});
+
+$("cookieLauncher").addEventListener("click", openCookieGame);
+$("cookieClose").addEventListener("click", closeCookieGame);
+$("cookieClickButton").addEventListener("click", clickCookie);
+$("cookieBuyCursor").addEventListener("click", buyCookieCursor);
+
 $("logoutBtn").addEventListener("click", async () => {
+  closeCookieGame();
+  $("cookieLauncher").classList.add("hidden");
+  cookieState = null;
+  cookieClickQueue = 0;
+  cookiePendingClicks = 0;
+  cookieClickProcessing = false;
   if (channel) {
     await db.removeChannel(channel);
     channel = null;
@@ -488,6 +1055,8 @@ $("logoutBtn").addEventListener("click", async () => {
 
   await db.auth.signOut();
   currentUser = null;
+  personalThemeEnabled = false;
+  applyTheme(DEFAULT_THEME);
 
   $("mailbox").classList.add("hidden");
   $("login").classList.remove("hidden");
