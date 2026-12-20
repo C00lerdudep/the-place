@@ -176,6 +176,50 @@ button:disabled {
 
 
 
+
+/* Compact mood and theme menu */
+.mailbox-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 20;
+  margin: -22px 0 12px;
+}
+.settings-menu-button {
+  width: 46px;
+  height: 42px;
+  padding: 0;
+  margin: 0;
+  border-radius: 9px;
+  font-size: 23px;
+  line-height: 1;
+}
+.settings-menu {
+  position: absolute;
+  top: 49px;
+  right: 0;
+  width: 170px;
+  padding: 9px;
+  border: 1px solid #e7e7e4;
+  border-radius: 12px;
+  background: var(--card-bg, white);
+  box-shadow: 0 8px 28px rgba(0,0,0,.13);
+}
+.settings-menu button { margin: 0; text-align: left; background: transparent; color: var(--page-text, #33332f); }
+.settings-menu button + button { margin-top: 5px; }
+.settings-view {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow-y: auto;
+  padding: max(22px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: var(--page-bg, #f3f3f1);
+}
+.settings-view-inner { max-width: 560px; margin: 0 auto; }
+.settings-view-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 5px 0 16px; }
+.settings-view-header h2 { margin: 0; font-size: 22px; font-weight: 500; }
+.settings-back { width:auto; margin:0; padding:9px 13px; }
+
 /* Cookie competition */
 .cookie-launcher {
   position: fixed;
@@ -322,7 +366,18 @@ body.cookie-open { overflow: hidden; }
 
 <section id="mailbox" class="hidden">
 
-  <div class="panel">
+  <div class="mailbox-toolbar">
+    <button id="settingsMenuButton" class="settings-menu-button" type="button" aria-label="Open settings" aria-expanded="false">☰</button>
+    <div id="settingsMenu" class="settings-menu hidden">
+      <button id="openThemes" type="button">Themes 🎨</button>
+      <button id="openMood" type="button">Mood 😊</button>
+    </div>
+  </div>
+
+  <div class="settings-view hidden" id="moodView">
+    <div class="settings-view-inner">
+      <div class="settings-view-header"><h2>Mood 😊</h2><button class="settings-back" type="button" data-close-settings>← Back</button></div>
+      <div class="panel">
     <h2>How are you feeling?</h2>
 
     <div class="mood-grid">
@@ -370,8 +425,13 @@ body.cookie-open { overflow: hidden; }
     <h2>Moods</h2>
     <div id="moodDisplay">Loading...</div>
     <small> Moods expire after 24 hours.</small>
+      </div>
+    </div>
   </div>
 
+  <div class="settings-view hidden" id="themesView">
+    <div class="settings-view-inner">
+      <div class="settings-view-header"><h2>Themes 🎨</h2><button class="settings-back" type="button" data-close-settings>← Back</button></div>
   <div class="panel" id="themePanel">
     <h2>Appearance</h2>
     <p class="theme-help">Choose how The Place looks.</p>
@@ -406,6 +466,8 @@ body.cookie-open { overflow: hidden; }
     <button id="saveThemeBtn" type="button">Save theme</button>
     <button id="resetThemeBtn" type="button">Reset to default</button>
     <p class="theme-help" id="themeStatus"></p>
+  </div>
+    </div>
   </div>
 
   <div class="panel">
@@ -980,6 +1042,37 @@ async function enterMailbox() {
     }, loadTheme)
     .subscribe();
 }
+
+$("settingsMenuButton").addEventListener("click", () => {
+  const menu = $("settingsMenu");
+  const opening = menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", !opening);
+  $("settingsMenuButton").setAttribute("aria-expanded", String(opening));
+});
+
+function closeSettingsViews() {
+  $("moodView").classList.add("hidden");
+  $("themesView").classList.add("hidden");
+  $("settingsMenu").classList.add("hidden");
+  $("settingsMenuButton").setAttribute("aria-expanded", "false");
+}
+
+$("openMood").addEventListener("click", () => {
+  $("settingsMenu").classList.add("hidden");
+  $("settingsMenuButton").setAttribute("aria-expanded", "false");
+  $("moodView").classList.remove("hidden");
+  loadMoods();
+});
+
+$("openThemes").addEventListener("click", () => {
+  $("settingsMenu").classList.add("hidden");
+  $("settingsMenuButton").setAttribute("aria-expanded", "false");
+  $("themesView").classList.remove("hidden");
+});
+
+document.querySelectorAll("[data-close-settings]").forEach(button => {
+  button.addEventListener("click", closeSettingsViews);
+});
 
 $("loginBtn").addEventListener("click", enterMailbox);
 
