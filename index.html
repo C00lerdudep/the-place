@@ -232,9 +232,6 @@ button:disabled {
   padding: 24px;
   background: var(--page-bg, #f3f3f1);
 }
-  .quiz-gate.hidden {
-  display: none;
-}
 .quiz-gate-card {
   width: min(100%, 460px);
   padding: 26px;
@@ -370,6 +367,32 @@ body.cookie-open { overflow: hidden; }
   .cookie-game-main .cookie-section { height: 100%; }
 }
 
+
+/* Shared pet */
+.pet-traits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0 18px; }
+.pet-traits label { display:flex; align-items:center; gap:7px; background:#f3f3f1; color:#33332f; padding:9px; border-radius:8px; font-size:13px; }
+.pet-traits input { width:auto; margin:0; }
+.pet-image-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.pet-image-grid label { font-size:13px; color:#777; }
+.pet-image-grid input { font-size:11px; padding:8px; }
+.pet-help { color:#888; font-size:12px; line-height:1.5; }
+.pet-room-heading,.pet-pause-row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.pet-secondary { width:auto; padding:9px 12px; margin:0; background:#77776e; }
+.pet-stage { position:relative; min-height:245px; border-radius:14px; background:linear-gradient(#edf0e8,#f7f3eb); display:flex; align-items:center; justify-content:center; overflow:hidden; margin:16px 0; }
+.pet-stage img { position:relative; z-index:2; max-width:58%; max-height:190px; object-fit:contain; animation:petBob 2.8s ease-in-out infinite; }
+.pet-stage.talking img { animation:petTalk .45s ease-in-out infinite alternate; }
+.pet-floor { position:absolute; bottom:28px; width:48%; height:13px; background:rgba(70,60,45,.12); border-radius:50%; filter:blur(5px); }
+.pet-speech { position:absolute; z-index:3; top:16px; left:50%; transform:translateX(-50%); background:white; color:#333; border-radius:14px; padding:9px 13px; font-size:13px; box-shadow:0 3px 12px #00000012; max-width:85%; }
+.pet-needs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
+.pet-need { background:#f5f4f0; border-radius:9px; padding:10px; color:#333; }
+.pet-need-top { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; }
+.pet-need-bar { height:7px; border-radius:9px; background:#ddd; overflow:hidden; }
+.pet-need-fill { height:100%; background:#75a982; border-radius:9px; }
+.pet-pause-row { border-top:1px solid #eee; padding-top:14px; }
+.pet-pause-row button { width:auto; margin:0; }
+@keyframes petBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
+@keyframes petTalk { from { transform:translateY(0) scale(1); } to { transform:translateY(-5px) scale(1.015); } }
+
 </style>
 </head>
 
@@ -412,6 +435,7 @@ body.cookie-open { overflow: hidden; }
       <button id="openThemes" type="button">Themes 🎨</button>
       <button id="openMood" type="button">Mood 😊</button>
       <button id="openQuiz" type="button">Quiz 🧩</button>
+      <button id="openPet" type="button">Pet 🐾</button>
     </div>
   </div>
 
@@ -544,6 +568,48 @@ body.cookie-open { overflow: hidden; }
 
 </section>
 
+<div class="settings-view hidden" id="petView">
+  <div class="settings-view-inner">
+    <div class="settings-view-header"><h2>Our pet 🐾</h2><button class="settings-back" type="button" data-close-settings>← Back</button></div>
+    <div class="panel" id="petCreatePanel">
+      <h2>Create your pet</h2>
+      <p>Upload a normal PNG, give your pet a name, and choose its personality.</p>
+      <label for="petName">Pet name</label>
+      <input id="petName" maxlength="24" placeholder="Name your pet...">
+      <label for="petTraits">Personality traits (choose up to 5)</label>
+      <div class="pet-traits" id="petTraits">
+        <label><input type="checkbox" value="Playful"> Playful</label><label><input type="checkbox" value="Lazy"> Lazy</label>
+        <label><input type="checkbox" value="Curious"> Curious</label><label><input type="checkbox" value="Affectionate"> Affectionate</label>
+        <label><input type="checkbox" value="Shy"> Shy</label><label><input type="checkbox" value="Mischievous"> Mischievous</label>
+        <label><input type="checkbox" value="Brave"> Brave</label><label><input type="checkbox" value="Clingy"> Clingy</label>
+        <label><input type="checkbox" value="Independent"> Independent</label><label><input type="checkbox" value="Food-loving"> Food-loving</label>
+        <label><input type="checkbox" value="Energetic"> Energetic</label><label><input type="checkbox" value="Gentle"> Gentle</label>
+      </div>
+      <h3>Pet artwork</h3>
+      <p class="pet-help">Normal is required. Other expressions are optional and fall back to Normal when missing. PNG only, max 2 MB each.</p>
+      <div class="pet-image-grid" id="petImageInputs">
+        <label>Normal *<input type="file" data-expression="normal" accept="image/png" required></label>
+        <label>Happy<input type="file" data-expression="happy" accept="image/png"></label>
+        <label>Sad<input type="file" data-expression="sad" accept="image/png"></label>
+        <label>Sleepy<input type="file" data-expression="sleepy" accept="image/png"></label>
+        <label>Excited<input type="file" data-expression="excited" accept="image/png"></label>
+        <label>Sick<input type="file" data-expression="sick" accept="image/png"></label>
+        <label>Eating<input type="file" data-expression="eating" accept="image/png"></label>
+        <label>Playing<input type="file" data-expression="playing" accept="image/png"></label>
+      </div>
+      <button id="savePetBtn" type="button">Create our pet</button>
+      <p id="petCreateStatus" class="pet-help" aria-live="polite"></p>
+    </div>
+    <div class="panel hidden" id="petRoomPanel">
+      <div class="pet-room-heading"><div><h2 id="petDisplayName"></h2><div id="petDisplayTraits" class="pet-help"></div></div><button id="editPetBtn" type="button" class="pet-secondary">Edit details</button></div>
+      <div class="pet-stage"><div class="pet-speech hidden" id="petSpeech"></div><img id="petDisplayImage" alt="Your shared pet"><div class="pet-floor"></div></div>
+      <div class="pet-needs" id="petNeeds"></div>
+      <div class="pet-pause-row"><div><strong id="petPauseLabel">5 pauses remaining this month</strong><div class="pet-help">Pauses are shared between both of you.</div></div><button id="petPauseBtn" type="button">Pause needs</button></div>
+      <p id="petRoomStatus" class="pet-help" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
 <button id="cookieLauncher" class="cookie-launcher hidden" type="button" aria-label="Open Cookie Competition">🍪 <span class="cookie-launcher-count" id="cookieLauncherCount">0</span></button>
 
 <div id="cookieOverlay" class="cookie-overlay" aria-hidden="true">
@@ -607,6 +673,8 @@ let cookieRefreshTimer = null;
 let cookieClickQueue = 0;
 let cookiePendingClicks = 0;
 let cookieClickProcessing = false;
+let sharedPet = null;
+let petEditing = false;
 
 const COOKIE_CHARACTERS = {
   cursor: { name: "Cursor", icon: "🖱️", rate: 1, price: 25 },
@@ -1048,6 +1116,76 @@ async function buyDailyCharacter() {
   await loadCookieGameState();
 }
 
+const PET_EXPRESSIONS = ["normal","happy","sad","sleepy","excited","sick","eating","playing"];
+const PET_NEEDS = ["hunger","happiness","energy","cleanliness","health"];
+const PET_NEED_LABELS = {hunger:"🍎 Hunger",happiness:"💛 Happiness",energy:"⚡ Energy",cleanliness:"🫧 Cleanliness",health:"❤️ Health"};
+
+async function loadSharedPet() {
+  const { data, error } = await db.rpc("pet_get_state");
+  if (error) { $("petCreateStatus").textContent = "Couldn't load the pet: " + error.message; return; }
+  sharedPet = data;
+  renderSharedPet();
+}
+
+function renderSharedPet() {
+  const exists = !!sharedPet;
+  $("petCreatePanel").classList.toggle("hidden", exists && !petEditing);
+  $("petRoomPanel").classList.toggle("hidden", !exists || petEditing);
+  if (!exists) return;
+  $("petDisplayName").textContent = sharedPet.name;
+  $("petDisplayTraits").textContent = (sharedPet.traits || []).join(" · ") || "No traits selected";
+  const imageUrl = sharedPet.images?.normal;
+  if (imageUrl) $("petDisplayImage").src = imageUrl;
+  const needs = sharedPet.needs || {};
+  $("petNeeds").innerHTML = PET_NEEDS.map(key => {
+    const value = Math.max(0, Math.min(100, Number(needs[key] ?? 100)));
+    return `<div class="pet-need"><div class="pet-need-top"><strong>${PET_NEED_LABELS[key]}</strong><span>${value.toFixed(1)}/100</span></div><div class="pet-need-bar"><div class="pet-need-fill" style="width:${value}%"></div></div></div>`;
+  }).join("");
+  $("petPauseLabel").textContent = `${sharedPet.pause_tokens} pauses remaining this month`;
+  $("petPauseBtn").textContent = sharedPet.is_paused ? "Resume needs" : "Pause needs";
+  $("petPauseBtn").disabled = !sharedPet.is_paused && Number(sharedPet.pause_tokens) <= 0;
+}
+
+async function saveSharedPet() {
+  const name = $("petName").value.trim();
+  const traits = [...document.querySelectorAll('#petTraits input:checked')].map(input => input.value);
+  const files = [...document.querySelectorAll('#petImageInputs input[type="file"]')];
+  const selected = {};
+  for (const input of files) if (input.files?.[0]) selected[input.dataset.expression] = input.files[0];
+  if (!name) { $("petCreateStatus").textContent = "Give your pet a name first."; return; }
+  if (!sharedPet && !selected.normal) { $("petCreateStatus").textContent = "A Normal PNG is required."; return; }
+  if (traits.length > 5) { $("petCreateStatus").textContent = "Choose no more than five traits."; return; }
+  for (const [expression,file] of Object.entries(selected)) {
+    if (file.type !== "image/png" || file.size > 2 * 1024 * 1024) {
+      $("petCreateStatus").textContent = `${expression} must be a PNG no larger than 2 MB.`; return;
+    }
+  }
+  $("savePetBtn").disabled = true;
+  $("petCreateStatus").textContent = "Uploading pet artwork...";
+  const images = { ...(sharedPet?.images || {}) };
+  for (const [expression,file] of Object.entries(selected)) {
+    const path = `shared/${expression}-${Date.now()}-${Math.random().toString(36).slice(2)}.png`;
+    const { error: uploadError } = await db.storage.from("pet-art").upload(path, file, { contentType:"image/png", upsert:false });
+    if (uploadError) { $("petCreateStatus").textContent = "Image upload failed: " + uploadError.message; $("savePetBtn").disabled = false; return; }
+    images[expression] = db.storage.from("pet-art").getPublicUrl(path).data.publicUrl;
+  }
+  const payload = { id:true, name, traits, images, updated_at:new Date().toISOString(), created_by: currentUser.id };
+  if (!sharedPet) payload.needs = { hunger:100, happiness:100, energy:100, cleanliness:100, health:100 };
+  const { data, error } = await db.from("shared_pet").upsert(payload).select("*").single();
+  $("savePetBtn").disabled = false;
+  if (error) { $("petCreateStatus").textContent = "Couldn't save pet: " + error.message; return; }
+  sharedPet = data; petEditing = false; renderSharedPet();
+}
+
+async function togglePetPause() {
+  if (!sharedPet) return;
+  $("petPauseBtn").disabled = true;
+  const { data, error } = await db.rpc("pet_set_paused", { p_paused: !sharedPet.is_paused });
+  if (error) { $("petRoomStatus").textContent = error.message; $("petPauseBtn").disabled = false; return; }
+  sharedPet = data; renderSharedPet();
+  $("petRoomStatus").textContent = sharedPet.is_paused ? "Needs paused. Enjoy your trip! ✈️" : "Needs resumed. Welcome back! 🐾";
+}
+
 async function openMailboxAfterQuiz() {
   $("quizGate").classList.add("hidden");
   $("login").classList.add("hidden");
@@ -1057,6 +1195,7 @@ async function openMailboxAfterQuiz() {
   await loadMessages();
   await loadMoods();
   await loadTheme();
+  await loadSharedPet();
 
   if (channel) await db.removeChannel(channel);
   channel = db.channel("place-updates")
@@ -1191,6 +1330,7 @@ function closeSettingsViews() {
   $("moodView").classList.add("hidden");
   $("themesView").classList.add("hidden");
   $("quizView").classList.add("hidden");
+  $("petView").classList.add("hidden");
   $("settingsMenu").classList.add("hidden");
   $("settingsMenuButton").setAttribute("aria-expanded", "false");
 }
@@ -1217,6 +1357,24 @@ $("openThemes").addEventListener("click", () => {
 document.querySelectorAll("[data-close-settings]").forEach(button => {
   button.addEventListener("click", closeSettingsViews);
 });
+
+$("openPet").addEventListener("click", async () => {
+  $("settingsMenu").classList.add("hidden");
+  $("settingsMenuButton").setAttribute("aria-expanded", "false");
+  $("petView").classList.remove("hidden");
+  await loadSharedPet();
+});
+$("savePetBtn").addEventListener("click", saveSharedPet);
+$("editPetBtn").addEventListener("click", () => {
+  petEditing = true;
+  $("petName").value = sharedPet?.name || "";
+  document.querySelectorAll('#petTraits input').forEach(input => input.checked = (sharedPet?.traits || []).includes(input.value));
+  $("petCreatePanel").classList.remove("hidden");
+  $("petRoomPanel").classList.add("hidden");
+  $("savePetBtn").textContent = "Save pet changes";
+  $("petCreateStatus").textContent = "Choose new PNGs only for expressions you want to replace.";
+});
+$("petPauseBtn").addEventListener("click", togglePetPause);
 
 $("loginBtn").addEventListener("click", enterMailbox);
 $("quizSendBtn").addEventListener("click", sendQuizQuestion);
@@ -1335,6 +1493,7 @@ $("logoutBtn").addEventListener("click", async () => {
   closeCookieGame();
   $("cookieLauncher").classList.add("hidden");
   cookieState = null;
+  sharedPet = null; petEditing = false;
   cookieClickQueue = 0;
   cookiePendingClicks = 0;
   cookieClickProcessing = false;
