@@ -233,9 +233,6 @@ button:disabled {
   padding: 24px;
   background: var(--page-bg, #f3f3f1);
 }
-  .quiz-gate.hidden {
-  display: none;
-}
 .quiz-gate-card {
   width: min(100%, 460px);
   padding: 26px;
@@ -411,6 +408,12 @@ body.cookie-open { overflow: hidden; }
 .pet-inventory-chip { background:#f0eee8; color:#444; border-radius:20px; padding:7px 10px; font-size:12px; }
 .pet-game-status { min-height:18px; color:#888; font-size:12px; margin:10px 0 0; }
 @media (min-width:600px) { .pet-game-grid { grid-template-columns:1fr 1fr; } }
+
+
+.pet-mini-overlay{position:fixed;inset:0;z-index:1200;background:rgba(20,20,20,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.pet-mini-overlay.hidden{display:none!important}.pet-mini-card{background:#fff;color:#333;border-radius:18px;padding:18px;width:min(100%,460px);box-shadow:0 16px 50px #0004}
+.pet-mini-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.pet-mini-head h2{margin:0}.pet-mini-head p{margin:5px 0;color:#777;font-size:13px}.pet-mini-meta{display:flex;align-items:baseline;gap:6px;margin:12px 0;font-size:12px;color:#777}.pet-mini-meta strong{font-size:22px;color:#333;margin-left:8px}.pet-mini-arena{position:relative;height:260px;border-radius:14px;background:linear-gradient(145deg,#e9f0e4,#f7eee0);overflow:hidden;border:1px solid #e4e3dc;touch-action:manipulation}
+#petMiniTarget{position:absolute;width:58px;height:58px;border-radius:50%;padding:0;margin:0;border:0;background:#fff;box-shadow:0 4px 12px #0002;font-size:30px;transform:translate(-50%,-50%);transition:left .12s linear,top .12s linear;touch-action:manipulation}
 
 </style>
 </head>
@@ -632,10 +635,10 @@ body.cookie-open { overflow: hidden; }
         <section class="pet-shop-panel">
           <h3>Care for your pet 🐾</h3>
           <div class="pet-action-grid">
-            <button type="button" data-pet-action="clean">🫧 Clean</button>
-            <button type="button" data-pet-action="sleep">😴 Sleep</button>
-            <button type="button" data-pet-action="talk">💬 Talk</button>
-            <button type="button" data-pet-action="explore">🌳 Explore</button>
+            <button type="button" data-pet-minigame="clean">🫧 Clean</button>
+            <button type="button" data-pet-minigame="sleep">😴 Sleep</button>
+            <button type="button" data-pet-minigame="talk">💬 Talk</button>
+            <button type="button" data-pet-minigame="explore">🌳 Explore</button>
           </div>
           <h4 style="margin:16px 0 8px;">Shared inventory</h4>
           <div class="pet-inventory-list" id="petInventoryList">Loading…</div>
@@ -649,6 +652,14 @@ body.cookie-open { overflow: hidden; }
   </div>
 </div>
 
+<div id="petMiniOverlay" class="pet-mini-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="petMiniTitle">
+  <div class="pet-mini-card">
+    <div class="pet-mini-head"><div><h2 id="petMiniTitle">Pet minigame</h2><p id="petMiniInstruction">Tap the target!</p></div><button id="petMiniClose" class="pet-secondary" type="button">×</button></div>
+    <div class="pet-mini-meta"><strong id="petMiniTime">12</strong><span>seconds</span><strong id="petMiniHits">0</strong><span>hits</span></div>
+    <div id="petMiniArena" class="pet-mini-arena"><button id="petMiniTarget" type="button" aria-label="Hit target">🍎</button></div>
+    <p id="petMiniFeedback" class="pet-help">Hit as many targets as you can before time runs out.</p>
+  </div>
+</div>
 <button id="cookieLauncher" class="cookie-launcher hidden" type="button" aria-label="Open Cookie Competition">🍪 <span class="cookie-launcher-count" id="cookieLauncherCount">0</span></button>
 
 <div id="cookieOverlay" class="cookie-overlay" aria-hidden="true">
@@ -677,7 +688,7 @@ body.cookie-open { overflow: hidden; }
       </section>
       <section class="cookie-section">
         <h3 style="margin:0 0 8px;">Upgrades</h3>
-        <div class="cookie-upgrade-row"><div><div class="cookie-upgrade-name">🖱️ Cursor</div><div class="cookie-upgrade-detail" id="cookieCursorDetail">+2 cookies per click · Level 0</div></div><button id="cookieBuyCursor" type="button">Buy · 25 🍪</button></div>
+        <div class="cookie-upgrade-row"><div><div class="cookie-upgrade-name">🖱️ Cursor</div><div class="cookie-upgrade-detail" id="cookieCursorDetail">+2 cookies per click · Level 0</div></div><button id="cookieBuyCursor" type="button">Buy · 250,000 🍪</button></div>
         <p class="cookie-muted" style="line-height:1.5;margin:12px 0 0;">Each cursor adds 2 cookies per click. Prices increase with every purchase.</p>
       </section>
     </div>
@@ -716,13 +727,13 @@ let sharedPet = null;
 let petEditing = false;
 
 const COOKIE_CHARACTERS = {
-  cursor: { name: "Cursor", icon: "🖱️", rate: 1, price: 25 },
-  grandma: { name: "Grandma", icon: "👵", rate: 1.25, price: 50 },
-  farm: { name: "Farm", icon: "🌾", rate: 2, price: 100 },
-  mine: { name: "Mine", icon: "⛏️", rate: 3, price: 200 },
-  factory: { name: "Factory", icon: "🏭", rate: 4, price: 400 },
-  bank: { name: "Bank", icon: "🏦", rate: 5, price: 800 },
-  temple: { name: "Temple", icon: "🏛️", rate: 7, price: 1600 }
+  cursor: { name: "Cursor", icon: "🖱️", rate: 1, price: 250000 },
+  grandma: { name: "Grandma", icon: "👵", rate: 1.25, price: 500000 },
+  farm: { name: "Farm", icon: "🌾", rate: 2, price: 1000000 },
+  mine: { name: "Mine", icon: "⛏️", rate: 3, price: 2000000 },
+  factory: { name: "Factory", icon: "🏭", rate: 4, price: 4000000 },
+  bank: { name: "Bank", icon: "🏦", rate: 5, price: 8000000 },
+  temple: { name: "Temple", icon: "🏛️", rate: 7, price: 16000000 }
 };
 
 const DEFAULT_THEME = {
@@ -1012,7 +1023,7 @@ function renderCookieGame() {
   const character = COOKIE_CHARACTERS[cookieState.character] || { name: "Cookie", icon: "🍪", rate: 0 };
   const balance = estimatedCookieBalance();
   const level = Number(player.cursor_level || 0);
-  const cost = level >= 12 ? null : 25 * Math.pow(4, level);
+  const cost = level >= 12 ? null : 250000 * Math.pow(4, level);
 
   $("cookieBalance").textContent = formatCookies(balance);
   $("cookieLauncherCount").textContent = formatCookies(balance);
@@ -1160,15 +1171,15 @@ const PET_NEEDS = ["hunger","happiness","energy","cleanliness","health"];
 const PET_NEED_LABELS = {hunger:"🍎 Hunger",happiness:"💛 Happiness",energy:"⚡ Energy",cleanliness:"🫧 Cleanliness",health:"❤️ Health"};
 
 const PET_SHOP_ITEMS = [
-  {id:"apple",name:"Apple",icon:"🍎",kind:"food",price:8,detail:"+25 hunger · +3 happiness"},
-  {id:"berry_bowl",name:"Berry bowl",icon:"🫐",kind:"food",price:15,detail:"+40 hunger · +8 happiness"},
-  {id:"hearty_meal",name:"Hearty meal",icon:"🥘",kind:"food",price:25,detail:"+55 hunger · +10 health"},
-  {id:"ball",name:"Bouncy ball",icon:"⚽",kind:"toy",price:12,detail:"+25 happiness · -5 energy"},
-  {id:"plushie",name:"Plushie",icon:"🧸",kind:"toy",price:20,detail:"+35 happiness · -3 energy"},
-  {id:"puzzle",name:"Puzzle toy",icon:"🧩",kind:"toy",price:30,detail:"+30 happiness · -8 energy"},
-  {id:"first_aid",name:"First-aid kit",icon:"🩹",kind:"health",price:40,detail:"+30 health"},
-  {id:"medicine",name:"Medicine",icon:"💊",kind:"health",price:35,detail:"+20 health"},
-  {id:"grooming_kit",name:"Grooming kit",icon:"🧼",kind:"health",price:20,detail:"+30 cleanliness"}
+  {id:"apple",name:"Apple",icon:"🍎",kind:"food",price:80000,detail:"+25 hunger · +3 happiness"},
+  {id:"berry_bowl",name:"Berry bowl",icon:"🫐",kind:"food",price:150000,detail:"+40 hunger · +8 happiness"},
+  {id:"hearty_meal",name:"Hearty meal",icon:"🥘",kind:"food",price:250000,detail:"+55 hunger · +10 health"},
+  {id:"ball",name:"Bouncy ball",icon:"⚽",kind:"toy",price:120000,detail:"+25 happiness · -5 energy"},
+  {id:"plushie",name:"Plushie",icon:"🧸",kind:"toy",price:200000,detail:"+35 happiness · -3 energy"},
+  {id:"puzzle",name:"Puzzle toy",icon:"🧩",kind:"toy",price:300000,detail:"+30 happiness · -8 energy"},
+  {id:"first_aid",name:"First-aid kit",icon:"🩹",kind:"health",price:400000,detail:"+30 health"},
+  {id:"medicine",name:"Medicine",icon:"💊",kind:"health",price:350000,detail:"+20 health"},
+  {id:"grooming_kit",name:"Grooming kit",icon:"🧼",kind:"health",price:200000,detail:"+30 cleanliness"}
 ];
 let petInventory = [];
 let petWallet = 0;
@@ -1195,7 +1206,7 @@ function renderPetShop() {
   $("petInventoryList").innerHTML = owned.length ? owned.map(x => {
     const item = PET_SHOP_ITEMS.find(i => i.id === x.item_id);
     const action = item?.kind === "food" ? "feed" : item?.kind === "toy" ? "play" : "treat";
-    const label = action === "feed" ? "Feed" : action === "play" ? "Play" : "Use";
+    const label = action === "feed" ? "Feed" : action === "play" ? "Play" : "Treat";
     return `<span class="pet-inventory-chip">${item?.icon || "📦"} ${item?.name || x.item_id} × ${x.quantity}<button type="button" data-pet-use="${x.item_id}" data-pet-use-action="${action}" style="width:auto;margin:5px 0 0;padding:5px 8px;font-size:11px;">${label}</button></span>`;
   }).join("") : '<span class="pet-help">Nothing yet. The shelves are tragically empty.</span>';
 }
@@ -1217,23 +1228,21 @@ async function buyPetItem(itemId) {
   await loadPetInventory();
 }
 
-async function performPetAction(action, itemId=null) {
-  const actionButtons = document.querySelectorAll('[data-pet-action], [data-pet-use]');
-  actionButtons.forEach(b => b.disabled = true);
-  $("petGameStatus").textContent = "Taking care of your pet…";
-  const {data,error} = await db.rpc("pet_perform_action", {p_action:action,p_item_id:itemId});
-  actionButtons.forEach(b => b.disabled = false);
-  if (error) {
-    $("petGameStatus").textContent = error.message;
-    await loadPetInventory();
-    return;
-  }
-  sharedPet = data.pet;
-  petInventory = Array.isArray(data.items) ? data.items : petInventory;
-  renderSharedPet();
-  renderPetShop();
-  $("petGameStatus").textContent = data.message || "Your pet is happy you spent time together! 🐾";
+
+const PET_MINIGAMES={feed:{title:'Catch the food! 🍎',instruction:'Tap the moving food before it moves again.',icon:'🍎'},play:{title:'Playtime! 🎾',instruction:'Keep up with the moving toy and tap it.',icon:'🎾'},clean:{title:'Cleaning time! 🫧',instruction:'Tap the little bubbles as they pop up.',icon:'🫧'},sleep:{title:'Help them settle 🌙',instruction:'Tap the moon when it moves to a new spot.',icon:'🌙'},talk:{title:'A little chat 💬',instruction:'Catch the floating hearts to keep chatting.',icon:'💛'},explore:{title:'Little adventure 🌿',instruction:'Collect leaves and stars as they appear.',icon:'🍃'},treat:{title:'Careful treatment 🩹',instruction:'Tap the moving target to give the treatment.',icon:'🩹'}};
+let petMiniInterval=null,petMiniClock=null,petMiniHits=0,petMiniRounds=0,petMiniItemId=null,petMiniAction=null,petMiniFinished=false,petMiniCanHit=true;
+function startPetMinigame(action,itemId=null){
+ if(!PET_MINIGAMES[action])return;petMiniAction=action;petMiniItemId=itemId;petMiniHits=0;petMiniRounds=0;petMiniFinished=false;petMiniCanHit=true;
+ const g=PET_MINIGAMES[action];$('petMiniTitle').textContent=g.title;$('petMiniInstruction').textContent=g.instruction;$('petMiniTarget').textContent=g.icon;
+ $('petMiniTime').textContent='12';$('petMiniHits').textContent='0';$('petMiniFeedback').textContent='12 seconds. Stay sharp!';$('petMiniOverlay').classList.remove('hidden');$('petMiniTarget').disabled=false;movePetMiniTarget();
+ petMiniInterval=setInterval(()=>{if(petMiniFinished)return;petMiniRounds++;petMiniCanHit=true;movePetMiniTarget();if(petMiniRounds>=12)finishPetMinigame();},1000);
+ let left=12;petMiniClock=setInterval(()=>{left--;$('petMiniTime').textContent=left;if(left<=0)finishPetMinigame();},1000);
 }
+function movePetMiniTarget(){const x=12+Math.random()*76,y=16+Math.random()*68;$('petMiniTarget').style.left=x+'%';$('petMiniTarget').style.top=y+'%';}
+function hitPetMiniTarget(){if(petMiniFinished||!petMiniCanHit)return;petMiniCanHit=false;petMiniHits=Math.min(12,petMiniHits+1);$('petMiniHits').textContent=petMiniHits;$('petMiniFeedback').textContent=['Nice!','Good timing!','Keep going!','Your pet approves! 🐾'][petMiniHits%4];if(petMiniHits>=12)finishPetMinigame();}
+function finishPetMinigame(){if(petMiniFinished)return;petMiniFinished=true;clearInterval(petMiniInterval);clearInterval(petMiniClock);petMiniInterval=null;petMiniClock=null;const score=Math.round(petMiniHits/12*100);$('petMiniTime').textContent='0';$('petMiniFeedback').textContent='Score: '+score+'/100. Submitting…';$('petMiniTarget').disabled=true;completePetMinigame(petMiniAction,petMiniItemId,score);}
+async function completePetMinigame(action,itemId,score){const {data,error}=await db.rpc('pet_complete_minigame',{p_action:action,p_item_id:itemId,p_score:score});if(error){$('petMiniFeedback').textContent=error.message;$('petMiniClose').textContent='Close';return;}sharedPet=data.pet;petInventory=Array.isArray(data.items)?data.items:petInventory;renderSharedPet();renderPetShop();$('petMiniFeedback').textContent=data.message+' Score: '+score+'/100. '+(data.reward_label||'');$('petGameStatus').textContent=data.message;$('petMiniClose').textContent='Done';}
+function closePetMinigame(){if(!petMiniFinished){clearInterval(petMiniInterval);clearInterval(petMiniClock);petMiniFinished=true;}$('petMiniOverlay').classList.add('hidden');$('petMiniTarget').disabled=false;$('petMiniClose').textContent='×';petMiniAction=null;petMiniItemId=null;loadPetInventory();}
 
 async function loadSharedPet() {
   const { data, error } = await db.rpc("pet_get_state");
@@ -1497,11 +1506,11 @@ $("petShopItems").addEventListener("click", event => {
 });
 $("petInventoryList").addEventListener("click", event => {
   const button = event.target.closest("[data-pet-use]");
-  if (button) performPetAction(button.dataset.petUseAction, button.dataset.petUse);
+  if (button) startPetMinigame(button.dataset.petUseAction, button.dataset.petUse);
 });
-document.querySelectorAll("[data-pet-action]").forEach(button => {
-  button.addEventListener("click", () => performPetAction(button.dataset.petAction));
-});
+document.querySelectorAll("[data-pet-minigame]").forEach(button => button.addEventListener("click", () => startPetMinigame(button.dataset.petMinigame)));
+$("petMiniTarget").addEventListener("click", hitPetMiniTarget);
+$("petMiniClose").addEventListener("click", closePetMinigame);
 
 $("loginBtn").addEventListener("click", enterMailbox);
 $("quizSendBtn").addEventListener("click", sendQuizQuestion);
