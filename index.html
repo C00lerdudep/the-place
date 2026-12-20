@@ -220,6 +220,31 @@ button:disabled {
 .settings-view-header h2 { margin: 0; font-size: 22px; font-weight: 500; }
 .settings-back { width:auto; margin:0; padding:9px 13px; }
 
+
+/* Quiz gate and question editor */
+.quiz-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--page-bg, #f3f3f1);
+}
+.quiz-gate-card {
+  width: min(100%, 460px);
+  padding: 26px;
+  border: 1px solid #e7e7e4;
+  border-radius: 18px;
+  background: var(--card-bg, #fff);
+  text-align: center;
+}
+.quiz-gate-card h2 { margin-top: 0; font-weight: 500; }
+.quiz-question-text { font-size: 19px; line-height: 1.5; white-space: pre-wrap; margin: 20px 0; }
+.quiz-status { min-height: 20px; color: #888; font-size: 13px; }
+.quiz-help { color: #888; font-size: 12px; line-height: 1.5; }
+
 /* Cookie competition */
 .cookie-launcher {
   position: fixed;
@@ -364,6 +389,18 @@ body.cookie-open { overflow: hidden; }
   <p id="loginError"></p>
 </section>
 
+<section id="quizGate" class="quiz-gate hidden" aria-live="polite">
+  <div class="quiz-gate-card">
+    <h2>A question-</h2>
+    <p id="quizGateQuestion" class="quiz-question-text"></p>
+    <input id="quizResponseInput" type="text" maxlength="300" autocomplete="off"
+      placeholder="Your answer or Skip">
+    <button id="quizSubmitBtn" type="button">Submit</button>
+    <p id="quizGateStatus" class="quiz-status"></p>
+    <p class="quiz-help">Answer the question to continue, or type Skip to enter The Place.</p>
+  </div>
+</section>
+
 <section id="mailbox" class="hidden">
 
   <div class="mailbox-toolbar">
@@ -371,6 +408,7 @@ body.cookie-open { overflow: hidden; }
     <div id="settingsMenu" class="settings-menu hidden">
       <button id="openThemes" type="button">Themes 🎨</button>
       <button id="openMood" type="button">Mood 😊</button>
+      <button id="openQuiz" type="button">Quiz 🧩</button>
     </div>
   </div>
 
@@ -467,6 +505,21 @@ body.cookie-open { overflow: hidden; }
     <button id="resetThemeBtn" type="button">Reset to default</button>
     <p class="theme-help" id="themeStatus"></p>
   </div>
+    </div>
+  </div>
+
+  <div class="settings-view hidden" id="quizView">
+    <div class="settings-view-inner">
+      <div class="settings-view-header"><h2>Quiz 🧩</h2><button class="settings-back" type="button" data-close-settings>← Back</button></div>
+      <div class="panel">
+        <h2>Send a question</h2>
+        <p>Set a question and its answer for the other person. You can replace your pending question anytime.</p>
+        <input id="quizQuestionInput" type="text" maxlength="300" placeholder="Your question...">
+        <input id="quizAnswerInput" type="text" maxlength="100" placeholder="Correct answer...">
+        <button id="quizSendBtn" type="button">Send question</button>
+        <p id="quizEditorStatus" class="quiz-status"></p>
+        <p class="quiz-help">Answers aren't shown to the other person. Answers are case-insensitive.</p>
+      </div>
     </div>
   </div>
 
@@ -992,24 +1045,8 @@ async function buyDailyCharacter() {
   await loadCookieGameState();
 }
 
-async function enterMailbox() {
-  $("loginBtn").disabled = true;
-  $("loginError").textContent = "";
-
-  const { data, error } = await db.auth.signInWithPassword({
-    email: $("email").value.trim(),
-    password: $("password").value
-  });
-
-  $("loginBtn").disabled = false;
-
-  if (error) {
-    $("loginError").textContent = error.message;
-    return;
-  }
-
-  currentUser = data.user;
-
+async function openMailboxAfterQuiz() {
+  $("quizGate").classList.add("hidden");
   $("login").classList.add("hidden");
   $("mailbox").classList.remove("hidden");
   $("cookieLauncher").classList.remove("hidden");
@@ -1018,6 +1055,7 @@ async function enterMailbox() {
   await loadMoods();
   await loadTheme();
 
+  if (channel) await db.removeChannel(channel);
   channel = db.channel("place-updates")
     .on("postgres_changes", {
       event: "INSERT",
@@ -1043,6 +1081,102 @@ async function enterMailbox() {
     .subscribe();
 }
 
+async function enterMailbox() {
+  $("loginBtn").disabled = true;
+  $("loginError").textContent = "";
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  $("loginBtn").disabled = false;
+
+  if (error) {
+    $("loginError").textContent = error.message;
+    return;
+  }
+
+  currentUser = data.user;
+  const { data: pendingQuiz, error: quizError } = await db.rpc("quiz_get_pending_question");
+
+  if (quizError) {
+    $("loginError").textContent = "Couldn't check your question: " + quizError.message;
+    await db.auth.signOut();
+    currentUser = null;
+    return;
+  }
+
+  $("login").classList.add("hidden");
+  if (pendingQuiz && pendingQuiz.question) {
+    $("quizGateQuestion").textContent = pendingQuiz.question;
+    $("quizResponseInput").value = "";
+    $("quizGateStatus").textContent = "";
+    $("quizGate").classList.remove("hidden");
+    $("quizResponseInput").focus();
+    return;
+  }
+
+  await openMailboxAfterQuiz();
+}
+
+async function sendQuizQuestion() {
+  if (!currentUser) return;
+  const question = $("quizQuestionInput").value.trim();
+  const answer = $("quizAnswerInput").value.trim();
+
+  if (!question || !answer) {
+    $("quizEditorStatus").textContent = "Add both a question and an answer first.";
+    return;
+  }
+
+  $("quizSendBtn").disabled = true;
+  $("quizEditorStatus").textContent = "Sending...";
+  const { error } = await db.rpc("quiz_send_question", {
+    p_question: question,
+    p_answer: answer
+  });
+  $("quizSendBtn").disabled = false;
+
+  if (error) {
+    $("quizEditorStatus").textContent = "Couldn't send the question: " + error.message;
+    return;
+  }
+
+  $("quizQuestionInput").value = "";
+  $("quizAnswerInput").value = "";
+  $("quizEditorStatus").textContent = "Question sent! 🧩";
+}
+
+async function submitQuizResponse() {
+  const response = $("quizResponseInput").value.trim();
+  if (!response) {
+    $("quizGateStatus").textContent = "Type an answer or Skip.";
+    return;
+  }
+
+  $("quizSubmitBtn").disabled = true;
+  $("quizGateStatus").textContent = "Checking...";
+  const { data, error } = await db.rpc("quiz_answer_question", {
+    p_response: response
+  });
+  $("quizSubmitBtn").disabled = false;
+
+  if (error) {
+    $("quizGateStatus").textContent = "Couldn't check that answer: " + error.message;
+    return;
+  }
+
+  if (!data || data.correct !== true) {
+    $("quizGateStatus").textContent = "Not quite. Try again, or type Skip.";
+    $("quizResponseInput").focus();
+    return;
+  }
+
+  $("quizGateStatus").textContent = data.skipped ? "Skipped. Welcome in!" : "Correct! Welcome in! 🥹";
+  await openMailboxAfterQuiz();
+}
+
 $("settingsMenuButton").addEventListener("click", () => {
   const menu = $("settingsMenu");
   const opening = menu.classList.contains("hidden");
@@ -1053,6 +1187,7 @@ $("settingsMenuButton").addEventListener("click", () => {
 function closeSettingsViews() {
   $("moodView").classList.add("hidden");
   $("themesView").classList.add("hidden");
+  $("quizView").classList.add("hidden");
   $("settingsMenu").classList.add("hidden");
   $("settingsMenuButton").setAttribute("aria-expanded", "false");
 }
@@ -1062,6 +1197,12 @@ $("openMood").addEventListener("click", () => {
   $("settingsMenuButton").setAttribute("aria-expanded", "false");
   $("moodView").classList.remove("hidden");
   loadMoods();
+});
+
+$("openQuiz").addEventListener("click", () => {
+  $("settingsMenu").classList.add("hidden");
+  $("settingsMenuButton").setAttribute("aria-expanded", "false");
+  $("quizView").classList.remove("hidden");
 });
 
 $("openThemes").addEventListener("click", () => {
@@ -1075,6 +1216,9 @@ document.querySelectorAll("[data-close-settings]").forEach(button => {
 });
 
 $("loginBtn").addEventListener("click", enterMailbox);
+$("quizSendBtn").addEventListener("click", sendQuizQuestion);
+$("quizSubmitBtn").addEventListener("click", submitQuizResponse);
+$("quizResponseInput").addEventListener("keydown", event => { if (event.key === "Enter") submitQuizResponse(); });
 
 document.querySelectorAll(".mood-choice[data-mood]")
   .forEach(button => {
