@@ -152,6 +152,7 @@ button:disabled {
 .hidden {
   display: none;
 }
+.quiz-gate.hidden { display: none; }
 
 .theme-toggle-row {
   display: flex;
@@ -396,6 +397,21 @@ body.cookie-open { overflow: hidden; }
 @keyframes petBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
 @keyframes petTalk { from { transform:translateY(0) scale(1); } to { transform:translateY(-5px) scale(1.015); } }
 
+
+.pet-game-grid { display:grid; grid-template-columns:1fr; gap:14px; margin-top:16px; }
+.pet-shop-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.pet-shop-item { background:#f5f4f0; color:#333; border-radius:10px; padding:11px; display:flex; flex-direction:column; gap:5px; }
+.pet-shop-item strong { font-size:13px; }
+.pet-shop-item small { color:#777; font-size:11px; line-height:1.35; }
+.pet-shop-item button { margin-top:auto; padding:9px 7px; font-size:12px; }
+.pet-wallet { display:flex; justify-content:space-between; gap:10px; align-items:center; font-size:13px; margin:8px 0 12px; }
+.pet-action-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.pet-action-grid button { margin:0; padding:11px 5px; font-size:12px; }
+.pet-inventory-list { display:flex; flex-wrap:wrap; gap:7px; }
+.pet-inventory-chip { background:#f0eee8; color:#444; border-radius:20px; padding:7px 10px; font-size:12px; }
+.pet-game-status { min-height:18px; color:#888; font-size:12px; margin:10px 0 0; }
+@media (min-width:600px) { .pet-game-grid { grid-template-columns:1fr 1fr; } }
+
 </style>
 </head>
 
@@ -607,6 +623,26 @@ body.cookie-open { overflow: hidden; }
       <div class="pet-room-heading"><div><h2 id="petDisplayName"></h2><div id="petDisplayTraits" class="pet-help"></div></div><button id="editPetBtn" type="button" class="pet-secondary">Edit details</button></div>
       <div class="pet-stage"><div class="pet-speech hidden" id="petSpeech"></div><img id="petDisplayImage" alt="Your shared pet"><div class="pet-floor"></div></div>
       <div class="pet-needs" id="petNeeds"></div>
+      <div class="pet-game-grid">
+        <section class="pet-shop-panel">
+          <h3>Food & toys shop 🛍️</h3>
+          <div class="pet-wallet"><span>Your cookie wallet</span><strong id="petWalletBalance">Loading… 🍪</strong></div>
+          <div class="pet-shop-grid" id="petShopItems"></div>
+        </section>
+        <section class="pet-shop-panel">
+          <h3>Care for your pet 🐾</h3>
+          <div class="pet-action-grid">
+            <button type="button" data-pet-action="clean">🫧 Clean</button>
+            <button type="button" data-pet-action="sleep">😴 Sleep</button>
+            <button type="button" data-pet-action="talk">💬 Talk</button>
+            <button type="button" data-pet-action="explore">🌳 Explore</button>
+          </div>
+          <h4 style="margin:16px 0 8px;">Shared inventory</h4>
+          <div class="pet-inventory-list" id="petInventoryList">Loading…</div>
+          <p class="pet-help">Food is used with Feed, toys with Play, and health items with Treat. Items are shared by both of you.</p>
+        </section>
+      </div>
+      <p class="pet-game-status" id="petGameStatus" aria-live="polite"></p>
       <div class="pet-pause-row"><div><strong id="petPauseLabel">5 pauses remaining this month</strong><div class="pet-help">Pauses are shared between both of you.</div></div><button id="petPauseBtn" type="button">Pause needs</button></div>
       <p id="petRoomStatus" class="pet-help" aria-live="polite"></p>
     </div>
@@ -1123,11 +1159,88 @@ const PET_EXPRESSIONS = ["normal","happy","sad","sleepy","excited","sick","eatin
 const PET_NEEDS = ["hunger","happiness","energy","cleanliness","health"];
 const PET_NEED_LABELS = {hunger:"🍎 Hunger",happiness:"💛 Happiness",energy:"⚡ Energy",cleanliness:"🫧 Cleanliness",health:"❤️ Health"};
 
+const PET_SHOP_ITEMS = [
+  {id:"apple",name:"Apple",icon:"🍎",kind:"food",price:8,detail:"+25 hunger · +3 happiness"},
+  {id:"berry_bowl",name:"Berry bowl",icon:"🫐",kind:"food",price:15,detail:"+40 hunger · +8 happiness"},
+  {id:"hearty_meal",name:"Hearty meal",icon:"🥘",kind:"food",price:25,detail:"+55 hunger · +10 health"},
+  {id:"ball",name:"Bouncy ball",icon:"⚽",kind:"toy",price:12,detail:"+25 happiness · -5 energy"},
+  {id:"plushie",name:"Plushie",icon:"🧸",kind:"toy",price:20,detail:"+35 happiness · -3 energy"},
+  {id:"puzzle",name:"Puzzle toy",icon:"🧩",kind:"toy",price:30,detail:"+30 happiness · -8 energy"},
+  {id:"first_aid",name:"First-aid kit",icon:"🩹",kind:"health",price:40,detail:"+30 health"},
+  {id:"medicine",name:"Medicine",icon:"💊",kind:"health",price:35,detail:"+20 health"},
+  {id:"grooming_kit",name:"Grooming kit",icon:"🧼",kind:"health",price:20,detail:"+30 cleanliness"}
+];
+let petInventory = [];
+let petWallet = 0;
+
+async function loadPetInventory() {
+  const {data,error} = await db.rpc("pet_get_inventory");
+  if (error) { $("petGameStatus").textContent = "Couldn't load shop: " + error.message; return; }
+  petInventory = Array.isArray(data?.items) ? data.items : [];
+  petWallet = Number(data?.wallet_cookies || 0);
+  renderPetShop();
+}
+
+function inventoryCount(itemId) {
+  return Number(petInventory.find(x => x.item_id === itemId)?.quantity || 0);
+}
+
+function renderPetShop() {
+  $("petWalletBalance").textContent = petWallet.toLocaleString() + " 🍪";
+  $("petShopItems").innerHTML = PET_SHOP_ITEMS.map(item => {
+    const owned = inventoryCount(item.id);
+    return `<div class="pet-shop-item"><strong>${item.icon} ${item.name}</strong><small>${item.detail}</small><small>${owned} owned · ${item.price} 🍪</small><button type="button" data-pet-buy="${item.id}">Buy · ${item.price} 🍪</button></div>`;
+  }).join("");
+  const owned = petInventory.filter(x => Number(x.quantity) > 0);
+  $("petInventoryList").innerHTML = owned.length ? owned.map(x => {
+    const item = PET_SHOP_ITEMS.find(i => i.id === x.item_id);
+    const action = item?.kind === "food" ? "feed" : item?.kind === "toy" ? "play" : "treat";
+    const label = action === "feed" ? "Feed" : action === "play" ? "Play" : "Use";
+    return `<span class="pet-inventory-chip">${item?.icon || "📦"} ${item?.name || x.item_id} × ${x.quantity}<button type="button" data-pet-use="${x.item_id}" data-pet-use-action="${action}" style="width:auto;margin:5px 0 0;padding:5px 8px;font-size:11px;">${label}</button></span>`;
+  }).join("") : '<span class="pet-help">Nothing yet. The shelves are tragically empty.</span>';
+}
+
+async function buyPetItem(itemId) {
+  const item = PET_SHOP_ITEMS.find(x => x.id === itemId);
+  if (!item) return;
+  const buttons = document.querySelectorAll('[data-pet-buy]');
+  buttons.forEach(b => b.disabled = true);
+  $("petGameStatus").textContent = "Buying " + item.name + "…";
+  const {data,error} = await db.rpc("pet_shop_purchase", {p_item_id:itemId});
+  if (error) {
+    $("petGameStatus").textContent = error.message.includes("Not enough cookies") ? "Not enough cookies in your wallet yet." : "Purchase failed: " + error.message;
+    buttons.forEach(b => b.disabled = false);
+    await loadPetInventory();
+    return;
+  }
+  $("petGameStatus").textContent = `${item.name} added to your shared inventory!`;
+  await loadPetInventory();
+}
+
+async function performPetAction(action, itemId=null) {
+  const actionButtons = document.querySelectorAll('[data-pet-action], [data-pet-use]');
+  actionButtons.forEach(b => b.disabled = true);
+  $("petGameStatus").textContent = "Taking care of your pet…";
+  const {data,error} = await db.rpc("pet_perform_action", {p_action:action,p_item_id:itemId});
+  actionButtons.forEach(b => b.disabled = false);
+  if (error) {
+    $("petGameStatus").textContent = error.message;
+    await loadPetInventory();
+    return;
+  }
+  sharedPet = data.pet;
+  petInventory = Array.isArray(data.items) ? data.items : petInventory;
+  renderSharedPet();
+  renderPetShop();
+  $("petGameStatus").textContent = data.message || "Your pet is happy you spent time together! 🐾";
+}
+
 async function loadSharedPet() {
   const { data, error } = await db.rpc("pet_get_state");
   if (error) { $("petCreateStatus").textContent = "Couldn't load the pet: " + error.message; return; }
   sharedPet = data;
   renderSharedPet();
+  await loadPetInventory();
 }
 
 function renderSharedPet() {
@@ -1378,6 +1491,17 @@ $("editPetBtn").addEventListener("click", () => {
   $("petCreateStatus").textContent = "Choose new PNGs only for expressions you want to replace.";
 });
 $("petPauseBtn").addEventListener("click", togglePetPause);
+$("petShopItems").addEventListener("click", event => {
+  const button = event.target.closest("[data-pet-buy]");
+  if (button) buyPetItem(button.dataset.petBuy);
+});
+$("petInventoryList").addEventListener("click", event => {
+  const button = event.target.closest("[data-pet-use]");
+  if (button) performPetAction(button.dataset.petUseAction, button.dataset.petUse);
+});
+document.querySelectorAll("[data-pet-action]").forEach(button => {
+  button.addEventListener("click", () => performPetAction(button.dataset.petAction));
+});
 
 $("loginBtn").addEventListener("click", enterMailbox);
 $("quizSendBtn").addEventListener("click", sendQuizQuestion);
