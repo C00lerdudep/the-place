@@ -415,6 +415,24 @@ body.cookie-open { overflow: hidden; }
 .pet-mini-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.pet-mini-head h2{margin:0}.pet-mini-head p{margin:5px 0;color:#777;font-size:13px}.pet-mini-meta{display:flex;align-items:baseline;gap:6px;margin:12px 0;font-size:12px;color:#777}.pet-mini-meta strong{font-size:22px;color:#333;margin-left:8px}.pet-mini-arena{position:relative;height:260px;border-radius:14px;background:linear-gradient(145deg,#e9f0e4,#f7eee0);overflow:hidden;border:1px solid #e4e3dc;touch-action:manipulation}
 #petMiniTarget{position:absolute;width:58px;height:58px;border-radius:50%;padding:0;margin:0;border:0;background:#fff;box-shadow:0 4px 12px #0002;font-size:30px;transform:translate(-50%,-50%);transition:left .12s linear,top .12s linear;touch-action:manipulation}
 
+
+/* Distinct pet minigame mechanics */
+.pet-mini-arena { min-height:230px; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; padding:14px; }
+.pet-mini-arena .mini-choice,.pet-mini-arena .mini-pad,.pet-mini-arena .mini-tile { width:auto; min-width:62px; min-height:54px; margin:0; padding:10px 14px; font-size:22px; border-radius:13px; }
+.pet-mini-arena .mini-choice { background:#f0eadf; color:#39352f; border:2px solid #e0d4c2; }
+.pet-mini-arena .mini-choice:active,.pet-mini-arena .mini-pad:active { transform:scale(.94); }
+.pet-mini-arena .mini-prompt { width:100%; text-align:center; font-weight:700; font-size:17px; color:var(--text,#333); }
+.pet-mini-arena .mini-sub { width:100%; text-align:center; color:#888; font-size:12px; }
+.pet-mini-arena .mini-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; width:min(100%,300px); }
+.pet-mini-arena .mini-tile { width:100%; min-height:64px; background:#e8eee5; color:#384b38; }
+.pet-mini-arena .mini-pad { background:#e8e3f3; color:#40355c; }
+.pet-mini-arena .mini-bar { width:100%; max-width:300px; height:22px; border-radius:20px; background:#e4e1db; overflow:hidden; }
+.pet-mini-arena .mini-bar-fill { height:100%; width:0; background:#86b58c; transition:width .08s linear; }
+.pet-mini-arena .mini-hold { width:100%; max-width:260px; min-height:58px; }
+.pet-mini-arena .mini-sequence { font-size:28px; letter-spacing:8px; text-align:center; width:100%; }
+.pet-mini-arena .mini-bubble { border-radius:50%; min-width:58px; min-height:58px; background:#d9f2f1; color:#287b82; border:2px solid #a9dedd; }
+.pet-mini-arena button:disabled { opacity:.45; }
+
 </style>
 </head>
 
@@ -655,8 +673,8 @@ body.cookie-open { overflow: hidden; }
 <div id="petMiniOverlay" class="pet-mini-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="petMiniTitle">
   <div class="pet-mini-card">
     <div class="pet-mini-head"><div><h2 id="petMiniTitle">Pet minigame</h2><p id="petMiniInstruction">Tap the target!</p></div><button id="petMiniClose" class="pet-secondary" type="button">×</button></div>
-    <div class="pet-mini-meta"><strong id="petMiniTime">12</strong><span>seconds</span><strong id="petMiniHits">0</strong><span>hits</span></div>
-    <div id="petMiniArena" class="pet-mini-arena"><button id="petMiniTarget" type="button" aria-label="Hit target">🍎</button></div>
+    <div class="pet-mini-meta"><strong id="petMiniTime">20</strong><span>seconds</span><strong id="petMiniHits">0</strong><span>points</span></div>
+    <div id="petMiniArena" class="pet-mini-arena"></div>
     <p id="petMiniFeedback" class="pet-help">Hit as many targets as you can before time runs out.</p>
   </div>
 </div>
@@ -1229,20 +1247,68 @@ async function buyPetItem(itemId) {
 }
 
 
-const PET_MINIGAMES={feed:{title:'Catch the food! 🍎',instruction:'Tap the moving food before it moves again.',icon:'🍎'},play:{title:'Playtime! 🎾',instruction:'Keep up with the moving toy and tap it.',icon:'🎾'},clean:{title:'Cleaning time! 🫧',instruction:'Tap the little bubbles as they pop up.',icon:'🫧'},sleep:{title:'Help them settle 🌙',instruction:'Tap the moon when it moves to a new spot.',icon:'🌙'},talk:{title:'A little chat 💬',instruction:'Catch the floating hearts to keep chatting.',icon:'💛'},explore:{title:'Little adventure 🌿',instruction:'Collect leaves and stars as they appear.',icon:'🍃'},treat:{title:'Careful treatment 🩹',instruction:'Tap the moving target to give the treatment.',icon:'🩹'}};
-let petMiniInterval=null,petMiniClock=null,petMiniHits=0,petMiniRounds=0,petMiniItemId=null,petMiniAction=null,petMiniFinished=false,petMiniCanHit=true;
+const PET_MINIGAMES={
+ feed:{title:'Snack sorter 🍎',instruction:'Choose the food that matches the order.'},
+ play:{title:'Copy the play moves 🎾',instruction:'Watch the arrows, then repeat the sequence.'},
+ clean:{title:'Bubble bath 🫧',instruction:'Pop every bubble you can find.'},
+ sleep:{title:'Help them settle 🌙',instruction:'Press and hold to fill the calm meter. Release when it reaches the green zone.'},
+ talk:{title:'Remember the sounds 💬',instruction:'Memorize the emoji pattern, then repeat it.'},
+ explore:{title:'Choose the trail 🌿',instruction:'Follow the trail clue and find the matching tile.'},
+ treat:{title:'First-aid steps 🩹',instruction:'Put the care steps in the correct order.'}
+};
+let petMiniClock=null,petMiniHits=0,petMiniItemId=null,petMiniAction=null,petMiniFinished=false,petMiniTimeLeft=20,petMiniState={};
+const MINI_FOODS=['🍎','🥕','🍓','🥬'];
+const MINI_DIRS=[['⬆️','up'],['⬇️','down'],['⬅️','left'],['➡️','right']];
+function miniArena(){return $('petMiniArena');}
+function miniSet(html){miniArena().innerHTML=html;}
+function miniPoints(n=1){if(petMiniFinished)return;petMiniHits+=n;$('petMiniHits').textContent=petMiniHits;$('petMiniFeedback').textContent=['Nice!','Your pet approves! 🐾','Clean move!','Keep it up!'][petMiniHits%4];}
 function startPetMinigame(action,itemId=null){
- if(!PET_MINIGAMES[action])return;petMiniAction=action;petMiniItemId=itemId;petMiniHits=0;petMiniRounds=0;petMiniFinished=false;petMiniCanHit=true;
- const g=PET_MINIGAMES[action];$('petMiniTitle').textContent=g.title;$('petMiniInstruction').textContent=g.instruction;$('petMiniTarget').textContent=g.icon;
- $('petMiniTime').textContent='12';$('petMiniHits').textContent='0';$('petMiniFeedback').textContent='12 seconds. Stay sharp!';$('petMiniOverlay').classList.remove('hidden');$('petMiniTarget').disabled=false;movePetMiniTarget();
- petMiniInterval=setInterval(()=>{if(petMiniFinished)return;petMiniRounds++;petMiniCanHit=true;movePetMiniTarget();if(petMiniRounds>=12)finishPetMinigame();},1000);
- let left=12;petMiniClock=setInterval(()=>{left--;$('petMiniTime').textContent=left;if(left<=0)finishPetMinigame();},1000);
+ if(!PET_MINIGAMES[action])return;clearInterval(petMiniClock);petMiniAction=action;petMiniItemId=itemId;petMiniHits=0;petMiniFinished=false;petMiniTimeLeft=20;petMiniState={};
+ const g=PET_MINIGAMES[action];$('petMiniTitle').textContent=g.title;$('petMiniInstruction').textContent=g.instruction;$('petMiniTime').textContent='20';$('petMiniHits').textContent='0';$('petMiniFeedback').textContent='Ready? Go!';$('petMiniOverlay').classList.remove('hidden');
+ setupPetMiniGame(action);
+ petMiniClock=setInterval(()=>{petMiniTimeLeft--;$('petMiniTime').textContent=petMiniTimeLeft;if(petMiniTimeLeft<=0)finishPetMinigame();},1000);
 }
-function movePetMiniTarget(){const x=12+Math.random()*76,y=16+Math.random()*68;$('petMiniTarget').style.left=x+'%';$('petMiniTarget').style.top=y+'%';}
-function hitPetMiniTarget(){if(petMiniFinished||!petMiniCanHit)return;petMiniCanHit=false;petMiniHits=Math.min(12,petMiniHits+1);$('petMiniHits').textContent=petMiniHits;$('petMiniFeedback').textContent=['Nice!','Good timing!','Keep going!','Your pet approves! 🐾'][petMiniHits%4];if(petMiniHits>=12)finishPetMinigame();}
-function finishPetMinigame(){if(petMiniFinished)return;petMiniFinished=true;clearInterval(petMiniInterval);clearInterval(petMiniClock);petMiniInterval=null;petMiniClock=null;const score=Math.round(petMiniHits/12*100);$('petMiniTime').textContent='0';$('petMiniFeedback').textContent='Score: '+score+'/100. Submitting…';$('petMiniTarget').disabled=true;completePetMinigame(petMiniAction,petMiniItemId,score);}
+function setupPetMiniGame(action){
+ if(action==='feed'){
+  petMiniState.target=MINI_FOODS[Math.floor(Math.random()*MINI_FOODS.length)];
+  miniSet(`<div class="mini-prompt">Find: <span style="font-size:30px">${petMiniState.target}</span></div><div class="mini-sub">Pick the matching snack</div>${shuffleMini([...MINI_FOODS]).map(x=>`<button class="mini-choice" data-mini-food="${x}">${x}</button>`).join('')}`);
+ } else if(action==='play'){
+  petMiniState.sequence=Array.from({length:3},()=>MINI_DIRS[Math.floor(Math.random()*4)][1]);petMiniState.input=[];
+  const symbols={up:'⬆️',down:'⬇️',left:'⬅️',right:'➡️'};
+  miniSet(`<div class="mini-prompt">Copy this move sequence</div><div class="mini-sequence">${petMiniState.sequence.map(x=>symbols[x]).join(' ')}</div><div class="mini-sub">Tap the arrows in the same order</div>${MINI_DIRS.map(([e,d])=>`<button class="mini-pad" data-mini-dir="${d}">${e}</button>`).join('')}`);
+ } else if(action==='clean'){
+  miniSet(`<div class="mini-prompt">Scrub the bubbles!</div><div class="mini-sub">Pop as many as possible before time runs out</div><div class="mini-grid">${Array.from({length:9},(_,i)=>`<button class="mini-bubble" data-mini-bubble="${i}">🫧</button>`).join('')}</div>`);
+ } else if(action==='sleep'){
+  miniSet(`<div class="mini-prompt">Breathe in… breathe out…</div><div class="mini-sub">Hold the button. Release when the bar enters the green zone.</div><div class="mini-bar"><div class="mini-bar-fill" id="miniCalmFill"></div></div><button class="mini-choice mini-hold" id="miniHoldBtn">Hold to soothe 🌙</button><div class="mini-sub" id="miniHoldStatus">Try to stop in the green zone (70–90%).</div>`);
+  petMiniState.hold=0;petMiniState.holdTimer=null;petMiniState.fillTimer=null;
+  const b=$('miniHoldBtn');b.addEventListener('pointerdown',startMiniHold);b.addEventListener('pointerup',stopMiniHold);b.addEventListener('pointerleave',stopMiniHold);b.addEventListener('pointercancel',stopMiniHold);
+ } else if(action==='talk'){
+  petMiniState.sequence=Array.from({length:3},()=>['💛','🐾','✨','🌸'][Math.floor(Math.random()*4)]);petMiniState.input=[];
+  miniSet(`<div class="mini-prompt">Remember this pattern</div><div class="mini-sequence" id="miniTalkSequence">${petMiniState.sequence.join(' ')}</div><div class="mini-sub" id="miniTalkHint">Memorize it…</div><div id="miniTalkChoices" class="mini-grid hidden">${['💛','🐾','✨','🌸'].map(x=>`<button class="mini-choice" data-mini-talk="${x}">${x}</button>`).join('')}</div>`);
+  setTimeout(()=>{if(petMiniFinished||petMiniAction!=='talk')return;$('miniTalkSequence').textContent='? ? ?';$('miniTalkHint').textContent='Now repeat it!';$('miniTalkChoices').classList.remove('hidden');},2500);
+ } else if(action==='explore'){
+  petMiniState.goal=['🌼','🍄','💧','⭐'][Math.floor(Math.random()*4)];
+  const goalIndex=Math.floor(Math.random()*9);miniSet(`<div class="mini-prompt">Find the trail marker: ${petMiniState.goal}</div><div class="mini-sub">Choose matching markers in the map</div><div class="mini-grid">${Array.from({length:9},(_,i)=>{let v=i===goalIndex?petMiniState.goal:['🌲','🪨','🌼','🍄','💧','⭐'].filter(x=>x!==petMiniState.goal)[Math.floor(Math.random()*5)];return `<button class="mini-tile" data-mini-trail="${v}">${v}</button>`}).join('')}</div>`);
+ } else if(action==='treat'){
+  petMiniState.order=['🧼','🩹','💗'];petMiniState.step=0;
+  miniSet(`<div class="mini-prompt">Arrange the care steps</div><div class="mini-sub">Clean first, apply the bandage, then comfort.</div><div class="mini-sequence" id="miniTreatProgress">⬜ ⬜ ⬜</div>${shuffleMini([...petMiniState.order]).map(x=>`<button class="mini-choice" data-mini-treat="${x}">${x}</button>`).join('')}`);
+ }
+}
+function shuffleMini(a){return a.sort(()=>Math.random()-.5);}
+function startMiniHold(e){e.preventDefault();if(petMiniFinished||petMiniState.holding)return;petMiniState.holding=true;petMiniState.hold=0;petMiniState.fillTimer=setInterval(()=>{petMiniState.hold=Math.min(100,petMiniState.hold+4);const f=$('miniCalmFill');if(f)f.style.width=petMiniState.hold+'%';if(petMiniState.hold>=100)stopMiniHold();},60);}
+function stopMiniHold(){if(!petMiniState.holding)return;petMiniState.holding=false;clearInterval(petMiniState.fillTimer);const v=petMiniState.hold||0;const status=$('miniHoldStatus');if(status)status.textContent=v>=70&&v<=90?'Perfectly calm! 💤':v<70?'A little too soon. Try holding longer.':'Too much energy! Release earlier.';if(v>=70&&v<=90){miniPoints(2);petMiniState.hold=0;const f=$('miniCalmFill');if(f)f.style.width='0%';}}
+miniArena().addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t||petMiniFinished)return;
+ if(t.dataset.miniFood){if(t.dataset.miniFood===petMiniState.target){miniPoints(2);setupPetMiniGame('feed');}else{$('petMiniFeedback').textContent='Not that snack. Try again!';}}
+ else if(t.dataset.miniDir){const expected=petMiniState.sequence[petMiniState.input.length];if(t.dataset.miniDir===expected){petMiniState.input.push(t.dataset.miniDir);if(petMiniState.input.length===petMiniState.sequence.length){miniPoints(3);setupPetMiniGame('play');}}else{petMiniState.input=[];$('petMiniFeedback').textContent='Sequence reset. Watch the arrows!';}}
+ else if(t.dataset.miniBubble!==undefined){t.disabled=true;t.textContent='✨';miniPoints(1);if(miniArena().querySelectorAll('[data-mini-bubble]:not(:disabled)').length===0){miniPoints(2);setupPetMiniGame('clean');}}
+ else if(t.dataset.miniTalk){const expected=petMiniState.sequence[petMiniState.input.length];if(t.dataset.miniTalk===expected){petMiniState.input.push(t.dataset.miniTalk);if(petMiniState.input.length===petMiniState.sequence.length){miniPoints(3);setupPetMiniGame('talk');}}else{petMiniState.input=[];$('miniTalkHint').textContent='Oops! Try the pattern again.';}}
+ else if(t.dataset.miniTrail){if(t.dataset.miniTrail===petMiniState.goal){miniPoints(2);setupPetMiniGame('explore');}else{$('petMiniFeedback').textContent='Dead end! Look for the right marker.';t.disabled=true;}}
+ else if(t.dataset.miniTreat){const expected=petMiniState.order[petMiniState.step];if(t.dataset.miniTreat===expected){t.disabled=true;petMiniState.step++;$('miniTreatProgress').textContent=petMiniState.order.map((x,i)=>i<petMiniState.step?'✅':'⬜').join(' ');if(petMiniState.step===3){miniPoints(4);setupPetMiniGame('treat');}}else{$('petMiniFeedback').textContent='Not quite. Follow the care order!';}}
+});
+function finishPetMinigame(){if(petMiniFinished)return;petMiniFinished=true;clearInterval(petMiniClock);clearInterval(petMiniState.fillTimer);petMiniClock=null;const score=Math.max(0,Math.min(100,Math.round(petMiniHits/12*100)));$('petMiniTime').textContent='0';$('petMiniFeedback').textContent='Score: '+score+'/100. Submitting…';miniArena().querySelectorAll('button').forEach(b=>b.disabled=true);completePetMinigame(petMiniAction,petMiniItemId,score);}
 async function completePetMinigame(action,itemId,score){const {data,error}=await db.rpc('pet_complete_minigame',{p_action:action,p_item_id:itemId,p_score:score});if(error){$('petMiniFeedback').textContent=error.message;$('petMiniClose').textContent='Close';return;}sharedPet=data.pet;petInventory=Array.isArray(data.items)?data.items:petInventory;renderSharedPet();renderPetShop();$('petMiniFeedback').textContent=data.message+' Score: '+score+'/100. '+(data.reward_label||'');$('petGameStatus').textContent=data.message;$('petMiniClose').textContent='Done';}
-function closePetMinigame(){if(!petMiniFinished){clearInterval(petMiniInterval);clearInterval(petMiniClock);petMiniFinished=true;}$('petMiniOverlay').classList.add('hidden');$('petMiniTarget').disabled=false;$('petMiniClose').textContent='×';petMiniAction=null;petMiniItemId=null;loadPetInventory();}
+function closePetMinigame(){if(!petMiniFinished){clearInterval(petMiniClock);clearInterval(petMiniState.fillTimer);petMiniFinished=true;}$('petMiniOverlay').classList.add('hidden');$('petMiniClose').textContent='×';petMiniAction=null;petMiniItemId=null;loadPetInventory();}
 
 async function loadSharedPet() {
   const { data, error } = await db.rpc("pet_get_state");
@@ -1509,7 +1575,7 @@ $("petInventoryList").addEventListener("click", event => {
   if (button) startPetMinigame(button.dataset.petUseAction, button.dataset.petUse);
 });
 document.querySelectorAll("[data-pet-minigame]").forEach(button => button.addEventListener("click", () => startPetMinigame(button.dataset.petMinigame)));
-$("petMiniTarget").addEventListener("click", hitPetMiniTarget);
+
 $("petMiniClose").addEventListener("click", closePetMinigame);
 
 $("loginBtn").addEventListener("click", enterMailbox);
